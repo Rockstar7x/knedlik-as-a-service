@@ -1,7 +1,4 @@
-export type AiErrorCode =
-  | "TIMEOUT"
-  | "INVALID_OUTPUT"
-  | "PROVIDER_ERROR";
+export type AiErrorCode = "TIMEOUT" | "INVALID_OUTPUT" | "PROVIDER_ERROR";
 
 export class AiError extends Error {
   constructor(
