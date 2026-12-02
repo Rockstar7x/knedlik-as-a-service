@@ -1,6 +1,13 @@
 import "server-only";
 import { cache } from "react";
+import {
+  type GeneratedMeal,
+  type MealSlot,
+  normalizeIngredientName,
+  type PlanPreferences,
+} from "@/lib/ai";
 import { requireUser } from "@/lib/auth/dal";
+import { syncShoppingList } from "@/lib/data/shopping-items";
 import { type Meal, type Recipe } from "@/lib/meals";
 import type { Tables } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
@@ -74,3 +81,137 @@ export const getMyMeal = cache(
     };
   },
 );
+
+export type MealReplacementContext = {
+  weekStart: string;
+  preferences: PlanPreferences;
+  slot: MealSlot;
+  currentMealName: string;
+  otherMealNames: string[];
+};
+
+export async function getMealReplacementContext(
+  planId: string,
+  mealId: string,
+): Promise<MealReplacementContext | null> {
+  const user = await requireUser(`/plans/${planId}/meals/${mealId}`);
+  if (!isId(planId) || !isId(mealId)) return null;
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("meal_plans")
+    .select(
+      "week_start, meal_types, categories, appliances, servings, diet, allergens, disliked_ingredients, max_prep_minutes, daily_kcal_target, cooking_skill, weekly_budget_czk, meals(id, date, meal_type, name)",
+    )
+    .eq("id", planId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (error) throw new Error(`Failed to load meal plan: ${error.message}`);
+  if (!data) return null;
+
+  const meal = data.meals.find((m) => m.id === mealId);
+  if (!meal) return null;
+
+  return {
+    weekStart: data.week_start,
+    preferences: {
+      mealTypes: data.meal_types,
+      categories: data.categories,
+      appliances: data.appliances,
+      servings: data.servings,
+      diet: data.diet,
+      allergens: data.allergens,
+      dislikedIngredients: data.disliked_ingredients,
+      maxPrepMinutes: data.max_prep_minutes,
+      dailyKcalTarget: data.daily_kcal_target,
+      cookingSkill: data.cooking_skill,
+      weeklyBudgetCzk: data.weekly_budget_czk,
+    },
+    slot: { date: meal.date, mealType: meal.meal_type },
+    currentMealName: meal.name,
+    otherMealNames: data.meals
+      .filter((m) => m.id !== mealId)
+      .map((m) => m.name),
+  };
+}
+
+export async function replaceMeal(
+  planId: string,
+  mealId: string,
+  meal: GeneratedMeal,
+): Promise<void> {
+  const user = await requireUser(`/plans/${planId}/meals/${mealId}`);
+  if (!isId(planId) || !isId(mealId)) throw new Error("Meal not found.");
+
+  const supabase = await createClient();
+  const { data: owned, error: ownedError } = await supabase
+    .from("meals")
+    .select("id, meal_plans!inner(user_id)")
+    .eq("id", mealId)
+    .eq("plan_id", planId)
+    .eq("meal_plans.user_id", user.id)
+    .maybeSingle();
+  if (ownedError) {
+    throw new Error(`Failed to load meal: ${ownedError.message}`);
+  }
+  if (!owned) throw new Error("Meal not found.");
+
+  const { error: mealError } = await supabase
+    .from("meals")
+    .update({
+      name: meal.name,
+      category: meal.category,
+      prep_minutes: meal.prepMinutes,
+      kcal: meal.kcal,
+      protein_g: meal.protein,
+      carbs_g: meal.carbs,
+      fat_g: meal.fat,
+    })
+    .eq("id", mealId)
+    .eq("plan_id", planId);
+  if (mealError) throw new Error(`Failed to update meal: ${mealError.message}`);
+
+  const { error: deleteStepsError } = await supabase
+    .from("meal_steps")
+    .delete()
+    .eq("meal_id", mealId);
+  if (deleteStepsError) {
+    throw new Error(`Failed to remove steps: ${deleteStepsError.message}`);
+  }
+
+  const { error: deleteIngredientsError } = await supabase
+    .from("meal_ingredients")
+    .delete()
+    .eq("meal_id", mealId);
+  if (deleteIngredientsError) {
+    throw new Error(
+      `Failed to remove ingredients: ${deleteIngredientsError.message}`,
+    );
+  }
+
+  const { error: stepsError } = await supabase.from("meal_steps").insert(
+    meal.steps.map((text, index) => ({
+      meal_id: mealId,
+      position: index + 1,
+      text,
+    })),
+  );
+  if (stepsError)
+    throw new Error(`Failed to save steps: ${stepsError.message}`);
+
+  const { error: ingredientsError } = await supabase
+    .from("meal_ingredients")
+    .insert(
+      meal.ingredients.map((ingredient) => ({
+        meal_id: mealId,
+        name: normalizeIngredientName(ingredient.name),
+        quantity: ingredient.quantity,
+        unit: ingredient.unit,
+      })),
+    );
+  if (ingredientsError) {
+    throw new Error(`Failed to save ingredients: ${ingredientsError.message}`);
+  }
+
+  await syncShoppingList(planId);
+}
