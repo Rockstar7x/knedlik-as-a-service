@@ -21,10 +21,11 @@ import { SYSTEM_PROMPT } from "@/lib/ai/prompts";
 const DEFAULT_MODELS = [
   "gemini-3.5-flash",
   "gemini-3.8-flash",
+  "gemini-3.5-flash-lite",
   "gemini-2.5-flash",
 ];
 
-const STALL_MS = 25_000;
+const STALL_MS = 20_000;
 
 const FALLBACK_STATUSES = new Set([429, 500, 502, 503, 504]);
 
@@ -151,17 +152,19 @@ export async function callModel<T>({
         if (streamError) throw streamError;
         return (await result.output) as T;
       } catch (error) {
-        if (isLast || timedOut) throw error;
+        if (timedOut) throw error;
+        const next = isLast ? "giving up" : `trying ${env.AI_MODEL[index + 1]}`;
         if (stalled) {
           console.warn(
-            `[ai] ${modelId} stalled for ${STALL_MS / 1000} s, trying ${env.AI_MODEL[index + 1]}.`,
+            `[ai] ${modelId} stalled for ${STALL_MS / 1000} s, ${next}.`,
           );
+          if (isLast) throw error;
           continue;
         }
-        if (!shouldFallBack(error)) throw error;
         console.warn(
-          `[ai] ${modelId} failed (${statusOf(error)}), trying ${env.AI_MODEL[index + 1]}.`,
+          `[ai] ${modelId} failed (${describeError(error)}), ${next}.`,
         );
+        if (isLast || !shouldFallBack(error)) throw error;
       } finally {
         clearTimeout(stallTimer);
       }
@@ -206,8 +209,19 @@ function apiCallErrorOf(error: unknown) {
   return APICallError.isInstance(cause) ? cause : undefined;
 }
 
-function statusOf(error: unknown): string {
-  return String(apiCallErrorOf(error)?.statusCode ?? "no status");
+function describeError(error: unknown): string {
+  const apiError = apiCallErrorOf(error);
+  if (!apiError) {
+    return error instanceof Error ? error.message : String(error);
+  }
+  let message = apiError.message;
+  try {
+    const body = JSON.parse(apiError.responseBody ?? "") as {
+      error?: { message?: string };
+    };
+    message = body.error?.message ?? message;
+  } catch {}
+  return `${apiError.statusCode ?? "no status"}: ${message.slice(0, 300)}`;
 }
 
 function shouldFallBack(error: unknown): boolean {
