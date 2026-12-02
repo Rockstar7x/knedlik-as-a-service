@@ -19,7 +19,9 @@ import { Constants } from "@/lib/supabase/database.types";
 //   - units are only G, ML and PCS, so the shopping list can sum quantities
 //
 // The schemas contain no transforms: the AI SDK converts them to JSON Schema
-// for the model, and transforms cannot be expressed there. Normalization
+// for the model, and transforms cannot be expressed there. Numbers have plain
+// min/max bounds (no exclusive bounds, no huge integer limits), which every
+// Gemini model accepts and which also catch nonsense values. Normalization
 // (e.g. ingredient names) happens when saving, see normalizeIngredientName().
 // =============================================================================
 
@@ -35,7 +37,8 @@ export const generatedIngredientSchema = z.object({
     ),
   quantity: z
     .number()
-    .positive()
+    .min(0.1)
+    .max(100_000)
     .describe(
       "Amount for all servings of the meal. Whole numbers for G and ML, halves allowed for PCS.",
     ),
@@ -55,20 +58,24 @@ export const generatedMealSchema = z.object({
     ),
   prepMinutes: z
     .int()
-    .positive()
+    .min(1)
+    .max(600)
     .describe("Total preparation and cooking time in minutes."),
-  kcal: z.int().nonnegative().describe("Approximate kcal for one serving."),
+  kcal: z.int().min(0).max(5000).describe("Approximate kcal for one serving."),
   protein: z
     .number()
-    .nonnegative()
+    .min(0)
+    .max(500)
     .describe("Approximate protein for one serving, in grams."),
   carbs: z
     .number()
-    .nonnegative()
+    .min(0)
+    .max(500)
     .describe("Approximate carbohydrates for one serving, in grams."),
   fat: z
     .number()
-    .nonnegative()
+    .min(0)
+    .max(500)
     .describe("Approximate fat for one serving, in grams."),
   ingredients: z.array(generatedIngredientSchema).min(1),
   steps: z
