@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getMyPreferences } from "@/lib/data/preferences";
-import { formatDay, formatWeek, getPlanDates, isPlannableWeek } from "@/lib/week";
-import { MEAL_TYPE_LABELS } from "@/lib/labels";
+import { formatDay, getPlanDates, isPlannableWeek } from "@/lib/week";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { getMyMealPlans } from "@/lib/data/meal-plans";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
+import { NewPlanForm } from "./new-plan-form";
 
 export const metadata: Metadata = {
   title: "New Plan",
@@ -16,7 +16,11 @@ export const metadata: Metadata = {
 
 type NewPlanProps = PageProps<"/plans/new">;
 
-async function NewPlan({ searchParams }: { searchParams: NewPlanProps["searchParams"] }) {
+async function NewPlan({
+  searchParams,
+}: {
+  searchParams: NewPlanProps["searchParams"];
+}) {
   const { week } = await searchParams;
   await connection();
   if (typeof week !== "string" || !isPlannableWeek(week, new Date())) {
@@ -37,6 +41,10 @@ async function NewPlan({ searchParams }: { searchParams: NewPlanProps["searchPar
     redirect(`/plans/${existingPlan.id}`);
   }
 
+  const dates = getPlanDates(week, new Date());
+  const firstDate = dates[0];
+  const lastDate = dates[dates.length - 1];
+
   return (
     <>
       <div className="grid gap-2">
@@ -50,35 +58,31 @@ async function NewPlan({ searchParams }: { searchParams: NewPlanProps["searchPar
         >
           ← All plans
         </Link>
-          <div className="grid gap-1">
-            <h1 className="text-2xl font-semibold">New meal plan</h1>
+        <div className="grid gap-1">
+          <h1 className="text-2xl font-semibold">New meal plan</h1>
+          <p className="text-sm text-muted-foreground">
+            {dates.length === 1
+              ? formatDay(firstDate)
+              : `${formatDay(firstDate)} – ${formatDay(lastDate)}`}{" "}
+            · {dates.length} {dates.length === 1 ? "day" : "days"}
+          </p>
+          {dates.length < 7 && (
             <p className="text-sm text-muted-foreground">
-              {formatWeek(week)}
+              Planning starts today. Earlier days of this week are skipped.
             </p>
-          </div>
+          )}
         </div>
+      </div>
 
-      <section className="grid gap-2">
-        <h2 className="text-lg font-semibold">Days to plan</h2>
-        <ul className="divide-y">
-          {getPlanDates(week, new Date()).map((date) => (
-            <li key={date} className="py-2.5">
-              {formatDay(date)}
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="grid gap-2">
-        <h2 className="text-lg font-semibold">Your preferences</h2>
-        <p className="text-sm text-muted-foreground">
-          {preferences.mealTypes
-            .map((mealType) => MEAL_TYPE_LABELS[mealType])
-            .join(", ")}{" "}
-          · {preferences.servings}{" "}
-          {preferences.servings === 1 ? "serving" : "servings"}
-        </p>
-      </section>
+      <NewPlanForm
+        week={week}
+        defaults={{
+          mealTypes: preferences.mealTypes,
+          categories: preferences.categories,
+          appliances: preferences.appliances,
+          servings: String(preferences.servings),
+        }}
+      />
     </>
   );
 }
@@ -88,13 +92,12 @@ function NewPlanSkeleton() {
     <div className="grid gap-6">
       <Skeleton className="h-14 w-2/3" />
       <Skeleton className="h-96 rounded-xl" />
-      <Skeleton className="h-64 rounded-xl" />
+      <Skeleton className="h-44 rounded-xl" />
     </div>
   );
 }
 
 export default function NewPlanPage({ searchParams }: NewPlanProps) {
-
   return (
     <main className="mx-auto grid w-full max-w-4xl gap-8 px-6 pb-6">
       <Suspense fallback={<NewPlanSkeleton />}>
