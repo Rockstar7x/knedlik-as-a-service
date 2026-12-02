@@ -50,3 +50,15 @@ export function formatDay(isoDate: string): string {
   const date = parseIsoDate(isoDate);
   return `${DAY_NAMES[date.getDay()]} ${formatShortDate(date)}`;
 }
+
+export function isPlannableWeek(weekStart: string, today: Date): boolean {
+  const thisWeek = getWeekStart(today);
+  return weekStart === thisWeek || weekStart === addWeeks(thisWeek, 1);
+}
+
+export function getPlanDates(weekStart: string, today: Date): string[] {
+  const todayIso = toIsoDate(today);
+  return [0, 1, 2, 3, 4, 5, 6]
+    .map((offset) => addDays(weekStart, offset))
+    .filter((date) => date >= todayIso);
+}
