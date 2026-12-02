@@ -8,12 +8,16 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { getMyMealPlan } from "@/lib/data/meal-plans";
 import { getMyMeal } from "@/lib/data/meals";
 import { CATEGORY_LABELS, MEAL_TYPE_LABELS } from "@/lib/labels";
 import { formatQuantity } from "@/lib/meals";
-import { formatDay } from "@/lib/week";
+import { formatDay, isPlannableWeek } from "@/lib/week";
+import { ReplaceMeal } from "./replace-meal";
 
 type RecipePageProps = PageProps<"/plans/[id]/meals/[mealId]">;
+
+export const maxDuration = 150;
 
 export async function generateMetadata({
   params,
@@ -25,11 +29,16 @@ export async function generateMetadata({
 
 async function Recipe({ params }: { params: RecipePageProps["params"] }) {
   const { id, mealId } = await params;
-  const meal = await getMyMeal(id, mealId);
+  const [meal, plan] = await Promise.all([
+    getMyMeal(id, mealId),
+    getMyMealPlan(id),
+  ]);
 
-  if (!meal) {
+  if (!meal || !plan) {
     notFound();
   }
+
+  const canReplace = isPlannableWeek(plan.weekStart, new Date());
 
   return (
     <>
@@ -109,6 +118,8 @@ async function Recipe({ params }: { params: RecipePageProps["params"] }) {
           </ol>
         </section>
       </div>
+
+      {canReplace && <ReplaceMeal planId={id} mealId={mealId} />}
     </>
   );
 }
