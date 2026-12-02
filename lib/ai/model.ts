@@ -220,8 +220,7 @@ function describeError(error: unknown): string {
       error?: { message?: string };
     };
     message = body.error?.message ?? message;
-  } catch {
-  }
+  } catch {}
   return `${apiError.statusCode ?? "no status"}: ${message.slice(0, 300)}`;
 }
 
