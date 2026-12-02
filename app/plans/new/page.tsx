@@ -14,6 +14,8 @@ export const metadata: Metadata = {
   title: "New Plan",
 };
 
+export const maxDuration = 150;
+
 type NewPlanProps = PageProps<"/plans/new">;
 
 async function NewPlan({

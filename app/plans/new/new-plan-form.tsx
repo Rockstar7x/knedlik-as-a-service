@@ -13,6 +13,9 @@ import {
 } from "@/lib/labels";
 import { MAX_NOTE_LENGTH } from "@/lib/validation/plan";
 import { MAX_CATEGORIES, MAX_SERVINGS } from "@/lib/validation/preferences";
+import { generatePlan, NewPlanFormState } from "./actions";
+import { useActionState } from "react";
+import { Loader2Icon } from "lucide-react";
 
 export type NewPlanFormValues = {
   mealTypes: string[];
@@ -21,6 +24,8 @@ export type NewPlanFormValues = {
   servings: string;
 };
 
+const initialState: NewPlanFormState = {};
+
 export function NewPlanForm({
   week,
   defaults,
@@ -28,8 +33,13 @@ export function NewPlanForm({
   week: string;
   defaults: NewPlanFormValues;
 }) {
+  const [state, formAction, pending] = useActionState(
+    generatePlan,
+    initialState,
+  );
+  const values = state.values ?? defaults;
   return (
-    <form noValidate className="grid gap-6">
+    <form noValidate className="grid gap-6" action={formAction}>
       <input type="hidden" name="week" value={week} />
 
       <FormSection
@@ -41,7 +51,8 @@ export function NewPlanForm({
           legend="Meals of the day"
           hint="At least one."
           options={MEAL_TYPE_LABELS}
-          checked={defaults.mealTypes}
+          checked={values.mealTypes}
+          errors={state.fieldErrors?.mealTypes}
         />
 
         <ChoiceGroup
@@ -49,7 +60,8 @@ export function NewPlanForm({
           legend="Preferred categories"
           hint={`Optional, at most ${MAX_CATEGORIES}.`}
           options={CATEGORY_LABELS}
-          checked={defaults.categories}
+          checked={values.categories}
+          errors={state.fieldErrors?.categories}
         />
 
         <ChoiceGroup
@@ -57,7 +69,8 @@ export function NewPlanForm({
           legend="Available appliances"
           hint="At least one."
           options={APPLIANCE_LABELS}
-          checked={defaults.appliances}
+          checked={values.appliances}
+          errors={state.fieldErrors?.appliances}
         />
 
         <FormField
@@ -68,7 +81,8 @@ export function NewPlanForm({
           min={1}
           max={MAX_SERVINGS}
           className="w-24"
-          defaultValue={defaults.servings}
+          defaultValue={values.servings}
+          errors={state.fieldErrors?.servings}
         />
       </FormSection>
 
@@ -83,13 +97,32 @@ export function NewPlanForm({
             name="note"
             placeholder="e.g. use up the zucchini, no fish this week"
             maxLength={MAX_NOTE_LENGTH}
+            defaultValue={state.values?.note}
           />
         </div>
       </FormSection>
 
-      <Button type="submit" size="lg" className="justify-self-start">
-        Generate plan
-      </Button>
+      <div className="flex flex-wrap items-center gap-4">
+        <Button
+          type="submit"
+          size="lg"
+          className="justify-self-start"
+          disabled={pending}
+        >
+          {pending && <Loader2Icon className="animate-spin" />}
+          {pending ? "Generating…" : "Generate plan"}
+        </Button>
+        {pending && (
+          <p role="status" className="text-sm text-muted-foreground">
+            This can take up to a minute. Please keep this page open.
+          </p>
+        )}
+        {state.formError && !pending && (
+          <p role="alert" className="text-sm text-destructive">
+            {state.formError}
+          </p>
+        )}
+      </div>
     </form>
   );
 }
