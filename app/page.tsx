@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { buttonVariants } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { getMyPreferences } from "@/lib/data/preferences";
 import { getMyProfile } from "@/lib/data/profiles";
 
@@ -55,6 +56,17 @@ async function UserSection() {
   );
 }
 
+/** Same rows as the tallest state of UserSection: greeting, hint, button. */
+function UserSectionSkeleton() {
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <Skeleton className="h-7 w-56" />
+      <Skeleton className="h-6 w-64" />
+      <Skeleton className="h-9 w-48 rounded-lg" />
+    </div>
+  );
+}
+
 export default function Home() {
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-12 px-6 pb-6">
@@ -67,9 +79,13 @@ export default function Home() {
             Tell us what you like and which appliances you have. We plan your
             week of meals and write the shopping list for you.
           </p>
-          <Suspense fallback={null}>
-            <UserSection />
-          </Suspense>
+          {/* Reserves the height of the tallest state, so neither the
+              skeleton nor a shorter state moves the content below. */}
+          <div className="min-h-26">
+            <Suspense fallback={<UserSectionSkeleton />}>
+              <UserSection />
+            </Suspense>
+          </div>
         </section>
 
         <section className="grid gap-6 sm:grid-cols-3">

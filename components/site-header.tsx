@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { UserMenu } from "@/components/auth/user-menu";
+import { UserMenu, UserMenuSkeleton } from "@/components/auth/user-menu";
 
 export function SiteHeader() {
   return (
@@ -9,7 +9,7 @@ export function SiteHeader() {
         Knedlík as a Service
       </Link>
       {/* UserMenu suspends on the user promise; the rest of the header is static. */}
-      <Suspense fallback={<div className="h-8" />}>
+      <Suspense fallback={<UserMenuSkeleton />}>
         <UserMenu />
       </Suspense>
     </header>

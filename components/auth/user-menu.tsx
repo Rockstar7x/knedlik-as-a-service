@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { signOut } from "@/app/auth/actions";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useUser } from "./user-provider";
 
 export function UserMenu() {
@@ -34,6 +35,16 @@ export function UserMenu() {
           Log out
         </Button>
       </form>
+    </div>
+  );
+}
+
+/** Shown while UserMenu waits for the user: a name and a button. */
+export function UserMenuSkeleton() {
+  return (
+    <div className="flex items-center gap-3">
+      <Skeleton className="h-5 w-24" />
+      <Skeleton className="h-8 w-20 rounded-lg" />
     </div>
   );
 }
