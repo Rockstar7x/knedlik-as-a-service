@@ -6,6 +6,7 @@ import { ShoppingList } from "@/components/shopping-list";
 import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getMyShoppingList } from "@/lib/data/shopping-items";
+import { setItemChecked } from "./actions";
 
 export const metadata: Metadata = {
   title: "Shopping list",
@@ -41,7 +42,9 @@ async function PlanShoppingList({
     notFound();
   }
 
-  return <ShoppingList items={items} />;
+  return (
+    <ShoppingList items={items} saveChecked={setItemChecked.bind(null, id)} />
+  );
 }
 
 function ShoppingListSkeleton() {

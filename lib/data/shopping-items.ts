@@ -38,6 +38,43 @@ export async function getMyShoppingList(
   }));
 }
 
+/**
+ * Saves the "have it / bought" state of one item of the signed-in user's plan.
+ *
+ * Returns false if the item does not exist, does not belong to the plan, or
+ * the plan is not the user's.
+ */
+export async function setMyShoppingItemChecked(
+  planId: string,
+  itemId: string,
+  checked: boolean,
+): Promise<boolean> {
+  const user = await requireUser(`/plans/${planId}/shopping-list`);
+  if (!isId(planId) || !isId(itemId)) return false;
+
+  const supabase = await createClient();
+  const { data: owned, error: ownedError } = await supabase
+    .from("shopping_items")
+    .select("id, meal_plans!inner(user_id)")
+    .eq("id", itemId)
+    .eq("plan_id", planId)
+    .eq("meal_plans.user_id", user.id)
+    .maybeSingle();
+  if (ownedError) {
+    throw new Error(`Failed to load shopping item: ${ownedError.message}`);
+  }
+  if (!owned) return false;
+
+  const { error } = await supabase
+    .from("shopping_items")
+    .update({ checked })
+    .eq("id", itemId)
+    .eq("plan_id", planId);
+  if (error) throw new Error(`Failed to save shopping item: ${error.message}`);
+
+  return true;
+}
+
 const QUANTITY_TOLERANCE = 0.001;
 
 export async function syncShoppingList(planId: string): Promise<void> {
