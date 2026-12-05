@@ -17,7 +17,7 @@ import {
 import { MAX_NOTE_LENGTH } from '@/lib/validation/plan';
 import { MAX_CATEGORIES, MAX_SERVINGS } from '@/lib/validation/preferences';
 
-import { generatePlan, NewPlanFormState } from './actions';
+import { generatePlan, type NewPlanFormState } from './actions';
 
 export type NewPlanFormValues = {
 	mealTypes: string[];
@@ -115,9 +115,9 @@ export function NewPlanForm({
 					{pending ? 'Generating…' : 'Generate plan'}
 				</Button>
 				{pending && (
-					<p role="status" className="text-sm text-muted-foreground">
+					<output className="block text-sm text-muted-foreground">
 						This can take up to a minute. Please keep this page open.
-					</p>
+					</output>
 				)}
 				{state.formError && !pending && (
 					<p role="alert" className="text-sm text-destructive">

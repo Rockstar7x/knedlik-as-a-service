@@ -1,4 +1,6 @@
 import 'server-only';
+import { setTimeout as sleep } from 'node:timers/promises';
+
 import type {
 	CompleteMealByNameInput,
 	GeneratePlanInput,
@@ -275,8 +277,4 @@ function scale(meal: GeneratedMeal, servings: number): GeneratedMeal {
 					: Math.round(ingredient.quantity * servings)
 		}))
 	};
-}
-
-function sleep(ms: number) {
-	return new Promise(resolve => setTimeout(resolve, ms));
 }

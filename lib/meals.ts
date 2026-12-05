@@ -69,7 +69,7 @@ export function groupMealsByDay(weekStart: string, meals: Meal[]): PlanDay[] {
 		const date = addDays(weekStart, offset);
 		const dayMeals = meals
 			.filter(meal => meal.date === date)
-			.sort(
+			.toSorted(
 				(a, b) =>
 					MEAL_TYPE_ORDER.indexOf(a.mealType) -
 					MEAL_TYPE_ORDER.indexOf(b.mealType)

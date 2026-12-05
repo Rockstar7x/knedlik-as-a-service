@@ -76,7 +76,7 @@ export async function generateMealPlan(
 		throw new AiError('INVALID_OUTPUT', 'There are no slots to fill.');
 	}
 
-	return retryOnInvalidOutput(async () => {
+	return await retryOnInvalidOutput(async () => {
 		const plan = shouldUseMock()
 			? generatedPlanSchema.parse(await mockGeneratePlan(input))
 			: await callModel({
@@ -95,10 +95,10 @@ export async function generateMealPlan(
 export async function suggestMeal(
 	input: SuggestMealInput
 ): Promise<GeneratedMeal> {
-	return retryOnInvalidOutput(async () =>
+	return await retryOnInvalidOutput(async () =>
 		shouldUseMock()
 			? generatedMealSchema.parse(await mockSuggestMeal(input))
-			: callModel({
+			: await callModel({
 					schema: generatedMealSchema,
 					prompt: suggestMealPrompt(input),
 					timeoutMs: MEAL_TIMEOUT_MS,
@@ -110,10 +110,10 @@ export async function suggestMeal(
 export async function completeMealByName(
 	input: CompleteMealByNameInput
 ): Promise<GeneratedMeal> {
-	return retryOnInvalidOutput(async () =>
+	return await retryOnInvalidOutput(async () =>
 		shouldUseMock()
 			? generatedMealSchema.parse(await mockCompleteMealByName(input))
-			: callModel({
+			: await callModel({
 					schema: generatedMealSchema,
 					prompt: completeMealByNamePrompt(input),
 					timeoutMs: MEAL_TIMEOUT_MS,
@@ -128,7 +128,7 @@ async function retryOnInvalidOutput<T>(attempt: () => Promise<T>): Promise<T> {
 	} catch (error) {
 		if (error instanceof AiError && error.code === 'INVALID_OUTPUT') {
 			console.warn(`[ai] ${error.message} Retrying once.`);
-			return attempt();
+			return await attempt();
 		}
 		throw error;
 	}
@@ -165,7 +165,7 @@ function assertFillsSlots(
 const MEAL_TYPE_ORDER: MealType[] = ['BREAKFAST', 'LUNCH', 'DINNER'];
 
 function sortBySlot(plan: GeneratedPlan, dates: string[]): GeneratedPlan {
-	const meals = [...plan.meals].sort(
+	const meals = plan.meals.toSorted(
 		(a, b) =>
 			dates.indexOf(a.date) - dates.indexOf(b.date) ||
 			MEAL_TYPE_ORDER.indexOf(a.mealType) - MEAL_TYPE_ORDER.indexOf(b.mealType)

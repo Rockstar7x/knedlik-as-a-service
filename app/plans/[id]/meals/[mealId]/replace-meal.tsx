@@ -46,9 +46,9 @@ function SubmitRow({
 				{pending ? 'Replacing…' : label}
 			</Button>
 			{pending && (
-				<p role="status" className="text-sm text-muted-foreground">
+				<output className="block text-sm text-muted-foreground">
 					This can take a while. Please keep this page open.
-				</p>
+				</output>
 			)}
 			{formError && !pending && (
 				<p role="alert" className="text-sm text-destructive">

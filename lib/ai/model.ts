@@ -56,13 +56,18 @@ type AiEnv = z.infer<typeof aiEnvSchema>;
 
 let cachedEnv: AiEnv | undefined;
 
+/** Reads an env variable and treats an empty one (`AI_MODEL=`) as unset. */
+function readEnv(name: string): string | undefined {
+	const value = process.env[name];
+	return value === '' ? undefined : value;
+}
+
 function aiEnv(): AiEnv {
 	cachedEnv ??= aiEnvSchema.parse({
-		GOOGLE_GENERATIVE_AI_API_KEY:
-			process.env.GOOGLE_GENERATIVE_AI_API_KEY || undefined,
-		AI_MODEL: process.env.AI_MODEL || undefined,
-		AI_MOCK: process.env.AI_MOCK || undefined,
-		AI_DEBUG: process.env.AI_DEBUG || undefined
+		GOOGLE_GENERATIVE_AI_API_KEY: readEnv('GOOGLE_GENERATIVE_AI_API_KEY'),
+		AI_MODEL: readEnv('AI_MODEL'),
+		AI_MOCK: readEnv('AI_MOCK'),
+		AI_DEBUG: readEnv('AI_DEBUG')
 	});
 	return cachedEnv;
 }
