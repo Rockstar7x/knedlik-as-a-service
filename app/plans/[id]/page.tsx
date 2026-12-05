@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { getMyMealPlan } from "@/lib/data/meal-plans";
 import { groupMealsByDay } from "@/lib/meals";
 import { formatWeek } from "@/lib/week";
+import { DeletePlanButton } from "./delete-plan-button";
 
 type MealPlanPageProps = PageProps<"/plans/[id]">;
 
@@ -51,12 +52,15 @@ async function WeekPlan({ params }: { params: MealPlanPageProps["params"] }) {
               {formatWeek(plan.weekStart)}
             </p>
           </div>
-          <Link
-            href={`/plans/${plan.id}/shopping-list`}
-            className={buttonVariants({ variant: "outline" })}
-          >
-            Shopping list
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href={`/plans/${plan.id}/shopping-list`}
+              className={buttonVariants({ variant: "outline" })}
+            >
+              Shopping list
+            </Link>
+            <DeletePlanButton planId={plan.id} />
+          </div>
         </div>
       </div>
 

@@ -80,6 +80,28 @@ export const getMyMealPlan = cache(
   },
 );
 
+/**
+ * Deletes a meal plan of the signed-in user. Its meals, ingredients, steps and
+ * shopping items go with it (on delete cascade).
+ *
+ * Returns false if the plan does not exist or is not the user's.
+ */
+export async function deleteMyMealPlan(planId: string): Promise<boolean> {
+  const user = await requireUser(`/plans/${planId}`);
+  if (!isId(planId)) return false;
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("meal_plans")
+    .delete()
+    .eq("id", planId)
+    .eq("user_id", user.id)
+    .select("id");
+  if (error) throw new Error(`Failed to delete meal plan: ${error.message}`);
+
+  return data.length > 0;
+}
+
 export async function createMealPlan(planData: {
   weekStart: string;
   note: string | null;
