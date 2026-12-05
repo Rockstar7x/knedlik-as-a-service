@@ -1,5 +1,6 @@
-import { z } from "zod";
-import { Constants } from "@/lib/supabase/database.types";
+import { z } from 'zod';
+
+import { Constants } from '@/lib/supabase/database.types';
 
 // =============================================================================
 // Shape of the data the AI returns.
@@ -28,69 +29,69 @@ import { Constants } from "@/lib/supabase/database.types";
 const { meal_type, category, unit } = Constants.public.Enums;
 
 export const generatedIngredientSchema = z.object({
-  name: z
-    .string()
-    .min(1)
-    .max(60)
-    .describe(
-      'Generic ingredient name in English, lowercase, singular, without preparation or brand, e.g. "onion", "chicken breast", "olive oil". The same ingredient must have the same name in every meal.',
-    ),
-  quantity: z
-    .number()
-    .min(0.1)
-    .max(100_000)
-    .describe(
-      "Amount for all servings of the meal. Whole numbers for G and ML, halves allowed for PCS.",
-    ),
-  unit: z
-    .enum(unit)
-    .describe(
-      "G for solids, ML for liquids, PCS for countable items (eggs, cloves of garlic, tortillas).",
-    ),
+	name: z
+		.string()
+		.min(1)
+		.max(60)
+		.describe(
+			'Generic ingredient name in English, lowercase, singular, without preparation or brand, e.g. "onion", "chicken breast", "olive oil". The same ingredient must have the same name in every meal.'
+		),
+	quantity: z
+		.number()
+		.min(0.1)
+		.max(100_000)
+		.describe(
+			'Amount for all servings of the meal. Whole numbers for G and ML, halves allowed for PCS.'
+		),
+	unit: z
+		.enum(unit)
+		.describe(
+			'G for solids, ML for liquids, PCS for countable items (eggs, cloves of garlic, tortillas).'
+		)
 });
 
 export const generatedMealSchema = z.object({
-  name: z.string().min(1).max(80).describe("Name of the dish in English."),
-  category: z
-    .enum(category)
-    .describe(
-      "The category that fits best. Prefer the plan's categories if there are any.",
-    ),
-  prepMinutes: z
-    .int()
-    .min(1)
-    .max(600)
-    .describe("Total preparation and cooking time in minutes."),
-  kcal: z.int().min(0).max(5000).describe("Approximate kcal for one serving."),
-  protein: z
-    .number()
-    .min(0)
-    .max(500)
-    .describe("Approximate protein for one serving, in grams."),
-  carbs: z
-    .number()
-    .min(0)
-    .max(500)
-    .describe("Approximate carbohydrates for one serving, in grams."),
-  fat: z
-    .number()
-    .min(0)
-    .max(500)
-    .describe("Approximate fat for one serving, in grams."),
-  ingredients: z.array(generatedIngredientSchema).min(1),
-  steps: z
-    .array(z.string().min(1))
-    .min(1)
-    .describe("Recipe steps in order, one action per step, without numbering."),
+	name: z.string().min(1).max(80).describe('Name of the dish in English.'),
+	category: z
+		.enum(category)
+		.describe(
+			"The category that fits best. Prefer the plan's categories if there are any."
+		),
+	prepMinutes: z
+		.int()
+		.min(1)
+		.max(600)
+		.describe('Total preparation and cooking time in minutes.'),
+	kcal: z.int().min(0).max(5000).describe('Approximate kcal for one serving.'),
+	protein: z
+		.number()
+		.min(0)
+		.max(500)
+		.describe('Approximate protein for one serving, in grams.'),
+	carbs: z
+		.number()
+		.min(0)
+		.max(500)
+		.describe('Approximate carbohydrates for one serving, in grams.'),
+	fat: z
+		.number()
+		.min(0)
+		.max(500)
+		.describe('Approximate fat for one serving, in grams.'),
+	ingredients: z.array(generatedIngredientSchema).min(1),
+	steps: z
+		.array(z.string().min(1))
+		.min(1)
+		.describe('Recipe steps in order, one action per step, without numbering.')
 });
 
 export const generatedPlanMealSchema = generatedMealSchema.extend({
-  date: z.iso.date().describe("Day of the meal, YYYY-MM-DD."),
-  mealType: z.enum(meal_type),
+	date: z.iso.date().describe('Day of the meal, YYYY-MM-DD.'),
+	mealType: z.enum(meal_type)
 });
 
 export const generatedPlanSchema = z.object({
-  meals: z.array(generatedPlanMealSchema).min(1),
+	meals: z.array(generatedPlanMealSchema).min(1)
 });
 
 export type GeneratedIngredient = z.infer<typeof generatedIngredientSchema>;
@@ -99,5 +100,5 @@ export type GeneratedPlanMeal = z.infer<typeof generatedPlanMealSchema>;
 export type GeneratedPlan = z.infer<typeof generatedPlanSchema>;
 
 export function normalizeIngredientName(name: string): string {
-  return name.trim().toLowerCase().replace(/\s+/g, " ");
+	return name.trim().toLowerCase().replace(/\s+/g, ' ');
 }

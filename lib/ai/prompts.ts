@@ -1,19 +1,19 @@
-import "server-only";
+import 'server-only';
 import type {
-  CompleteMealByNameInput,
-  GeneratePlanInput,
-  MealSlot,
-  PlanPreferences,
-  SuggestMealInput,
-} from "@/lib/ai";
+	CompleteMealByNameInput,
+	GeneratePlanInput,
+	MealSlot,
+	PlanPreferences,
+	SuggestMealInput
+} from '@/lib/ai';
 import {
-  ALLERGEN_LABELS,
-  APPLIANCE_LABELS,
-  CATEGORY_LABELS,
-  COOKING_SKILL_LABELS,
-  DIET_LABELS,
-  MEAL_TYPE_LABELS,
-} from "@/lib/labels";
+	ALLERGEN_LABELS,
+	APPLIANCE_LABELS,
+	CATEGORY_LABELS,
+	COOKING_SKILL_LABELS,
+	DIET_LABELS,
+	MEAL_TYPE_LABELS
+} from '@/lib/labels';
 
 // =============================================================================
 // Prompts for the model. The output shape is enforced by the schema (see
@@ -37,77 +37,77 @@ Rules for every meal:
 - Write everything in English. Czech dishes may keep their Czech name.`;
 
 function describePreferences(preferences: PlanPreferences): string {
-  const lines = [
-    `Servings: ${preferences.servings}`,
-    `Diet: ${DIET_LABELS[preferences.diet]}`,
-    `Allergens to avoid: ${listOrNone(preferences.allergens.map((a) => ALLERGEN_LABELS[a]))}`,
-    `Disliked ingredients to avoid: ${listOrNone(preferences.dislikedIngredients)}`,
-    `Available appliances: ${preferences.appliances.map((a) => APPLIANCE_LABELS[a]).join(", ")}`,
-    `Preferred categories: ${
-      preferences.categories.length > 0
-        ? preferences.categories.map((c) => CATEGORY_LABELS[c]).join(", ")
-        : "no preference, any category"
-    }`,
-    `Cooking skill: ${COOKING_SKILL_LABELS[preferences.cookingSkill]}`,
-  ];
-  if (preferences.maxPrepMinutes !== null) {
-    lines.push(
-      `Maximum preparation time per meal: ${preferences.maxPrepMinutes} minutes`,
-    );
-  }
-  if (preferences.dailyKcalTarget !== null) {
-    lines.push(
-      `Daily calorie target per person: about ${preferences.dailyKcalTarget} kcal for all planned meals of a day together`,
-    );
-  }
-  if (preferences.weeklyBudgetCzk !== null) {
-    lines.push(
-      `Weekly grocery budget: ${preferences.weeklyBudgetCzk} CZK for the whole plan, prefer affordable ingredients`,
-    );
-  }
-  return lines.map((line) => `- ${line}`).join("\n");
+	const lines = [
+		`Servings: ${preferences.servings}`,
+		`Diet: ${DIET_LABELS[preferences.diet]}`,
+		`Allergens to avoid: ${listOrNone(preferences.allergens.map(a => ALLERGEN_LABELS[a]))}`,
+		`Disliked ingredients to avoid: ${listOrNone(preferences.dislikedIngredients)}`,
+		`Available appliances: ${preferences.appliances.map(a => APPLIANCE_LABELS[a]).join(', ')}`,
+		`Preferred categories: ${
+			preferences.categories.length > 0
+				? preferences.categories.map(c => CATEGORY_LABELS[c]).join(', ')
+				: 'no preference, any category'
+		}`,
+		`Cooking skill: ${COOKING_SKILL_LABELS[preferences.cookingSkill]}`
+	];
+	if (preferences.maxPrepMinutes !== null) {
+		lines.push(
+			`Maximum preparation time per meal: ${preferences.maxPrepMinutes} minutes`
+		);
+	}
+	if (preferences.dailyKcalTarget !== null) {
+		lines.push(
+			`Daily calorie target per person: about ${preferences.dailyKcalTarget} kcal for all planned meals of a day together`
+		);
+	}
+	if (preferences.weeklyBudgetCzk !== null) {
+		lines.push(
+			`Weekly grocery budget: ${preferences.weeklyBudgetCzk} CZK for the whole plan, prefer affordable ingredients`
+		);
+	}
+	return lines.map(line => `- ${line}`).join('\n');
 }
 
 function listOrNone(items: string[]): string {
-  return items.length > 0 ? items.join(", ") : "none";
+	return items.length > 0 ? items.join(', ') : 'none';
 }
 
 const WEEKDAYS = [
-  "Sunday",
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
+	'Sunday',
+	'Monday',
+	'Tuesday',
+	'Wednesday',
+	'Thursday',
+	'Friday',
+	'Saturday'
 ];
 
 function describeDate(isoDate: string): string {
-  const weekday = WEEKDAYS[new Date(`${isoDate}T00:00:00Z`).getUTCDay()];
-  return `${isoDate} (${weekday})`;
+	const weekday = WEEKDAYS[new Date(`${isoDate}T00:00:00Z`).getUTCDay()];
+	return `${isoDate} (${weekday})`;
 }
 
 function describeSlot(slot: MealSlot): string {
-  return `${MEAL_TYPE_LABELS[slot.mealType]} on ${describeDate(slot.date)}`;
+	return `${MEAL_TYPE_LABELS[slot.mealType]} on ${describeDate(slot.date)}`;
 }
 
 function quote(text: string): string {
-  return `"""\n${text.trim()}\n"""`;
+	return `"""\n${text.trim()}\n"""`;
 }
 
 export function generatePlanPrompt(input: GeneratePlanInput): string {
-  const mealTypes = input.preferences.mealTypes
-    .map((type) => `${MEAL_TYPE_LABELS[type]} (${type})`)
-    .join(", ");
-  const slotCount = input.dates.length * input.preferences.mealTypes.length;
+	const mealTypes = input.preferences.mealTypes
+		.map(type => `${MEAL_TYPE_LABELS[type]} (${type})`)
+		.join(', ');
+	const slotCount = input.dates.length * input.preferences.mealTypes.length;
 
-  return `Create a meal plan.
+	return `Create a meal plan.
 
 Preferences:
 ${describePreferences(input.preferences)}
 
 Days to plan:
-${input.dates.map((date) => `- ${describeDate(date)}`).join("\n")}
+${input.dates.map(date => `- ${describeDate(date)}`).join('\n')}
 
 Meals of the day to plan: ${mealTypes}
 
@@ -116,14 +116,14 @@ Every meal has a different name; do not repeat a dish within the plan.
 Mix the preferred categories over the week; a meal that fits none of them is fine now and then.
 Reuse ingredients across meals where it makes sense, so less food is wasted.
 ${
-  input.note
-    ? `\nThe user's wishes for this week (follow them as long as they do not break the rules above):\n${quote(input.note)}\n`
-    : ""
+	input.note
+		? `\nThe user's wishes for this week (follow them as long as they do not break the rules above):\n${quote(input.note)}\n`
+		: ''
 }`;
 }
 
 export function suggestMealPrompt(input: SuggestMealInput): string {
-  return `Suggest a different meal to replace one meal in a meal plan.
+	return `Suggest a different meal to replace one meal in a meal plan.
 
 Preferences of the plan:
 ${describePreferences(input.preferences)}
@@ -135,15 +135,15 @@ What the user wants to change (follow it as long as it does not break the rules)
 ${quote(input.note)}
 
 Other meals already in the plan, do not suggest any of them:
-${input.otherMealNames.length > 0 ? input.otherMealNames.map((name) => `- ${name}`).join("\n") : "- none"}
+${input.otherMealNames.length > 0 ? input.otherMealNames.map(name => `- ${name}`).join('\n') : '- none'}
 
 Return one meal suitable for the slot that is clearly different from the meal being replaced.`;
 }
 
 export function completeMealByNamePrompt(
-  input: CompleteMealByNameInput,
+	input: CompleteMealByNameInput
 ): string {
-  return `The user wants to cook a specific dish. Write its recipe.
+	return `The user wants to cook a specific dish. Write its recipe.
 
 Dish: ${quote(input.mealName)}
 Slot: ${describeSlot(input.slot)}

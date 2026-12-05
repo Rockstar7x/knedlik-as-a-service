@@ -1,5 +1,6 @@
-import type { NextRequest } from "next/server";
-import { redirectPreservingSession, updateSession } from "@/lib/supabase/proxy";
+import type { NextRequest } from 'next/server';
+
+import { redirectPreservingSession, updateSession } from '@/lib/supabase/proxy';
 
 /**
  * Proxy has two jobs:
@@ -14,39 +15,39 @@ import { redirectPreservingSession, updateSession } from "@/lib/supabase/proxy";
 
 /** Pages a signed-out visitor may open. */
 function isPublicPath(pathname: string) {
-  return pathname === "/" || pathname.startsWith("/auth/");
+	return pathname === '/' || pathname.startsWith('/auth/');
 }
 
 /** Pages that make no sense once signed in. */
-const GUEST_ONLY_PATHS = ["/auth/login", "/auth/sign-up"];
+const GUEST_ONLY_PATHS = ['/auth/login', '/auth/sign-up'];
 
 export async function proxy(request: NextRequest) {
-  const { response, userId } = await updateSession(request);
+	const { response, userId } = await updateSession(request);
 
-  // Server Action calls are POSTs to the current page. Let them through; the
-  // action checks auth itself and a redirect here would break its response.
-  if (request.method !== "GET" && request.method !== "HEAD") {
-    return response;
-  }
+	// Server Action calls are POSTs to the current page. Let them through; the
+	// action checks auth itself and a redirect here would break its response.
+	if (request.method !== 'GET' && request.method !== 'HEAD') {
+		return response;
+	}
 
-  const { pathname, search } = request.nextUrl;
+	const { pathname, search } = request.nextUrl;
 
-  if (!userId && !isPublicPath(pathname)) {
-    const login = new URL("/auth/login", request.url);
-    login.searchParams.set("next", pathname + search);
-    return redirectPreservingSession(login, response);
-  }
+	if (!userId && !isPublicPath(pathname)) {
+		const login = new URL('/auth/login', request.url);
+		login.searchParams.set('next', pathname + search);
+		return redirectPreservingSession(login, response);
+	}
 
-  if (userId && GUEST_ONLY_PATHS.includes(pathname)) {
-    return redirectPreservingSession(new URL("/", request.url), response);
-  }
+	if (userId && GUEST_ONLY_PATHS.includes(pathname)) {
+		return redirectPreservingSession(new URL('/', request.url), response);
+	}
 
-  return response;
+	return response;
 }
 
 export const config = {
-  matcher: [
-    // Everything except static assets and image files.
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
-  ],
+	matcher: [
+		// Everything except static assets and image files.
+		'/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)'
+	]
 };

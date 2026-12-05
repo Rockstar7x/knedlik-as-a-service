@@ -1,7 +1,8 @@
-"use client";
+'use client';
 
-import { createContext, use, type ReactNode } from "react";
-import type { ProfileDTO } from "@/lib/data/profiles";
+import { createContext, use, type ReactNode } from 'react';
+
+import type { ProfileDTO } from '@/lib/data/profiles';
 
 /**
  * Shares the signed-in user with Client Components.
@@ -20,13 +21,13 @@ import type { ProfileDTO } from "@/lib/data/profiles";
 const UserContext = createContext<Promise<ProfileDTO | null> | null>(null);
 
 export function UserProvider({
-  userPromise,
-  children,
+	userPromise,
+	children
 }: {
-  userPromise: Promise<ProfileDTO | null>;
-  children: ReactNode;
+	userPromise: Promise<ProfileDTO | null>;
+	children: ReactNode;
 }) {
-  return <UserContext value={userPromise}>{children}</UserContext>;
+	return <UserContext value={userPromise}>{children}</UserContext>;
 }
 
 /**
@@ -34,9 +35,9 @@ export function UserProvider({
  * loaded, so render the calling component inside <Suspense>.
  */
 export function useUser(): ProfileDTO | null {
-  const userPromise = use(UserContext);
-  if (!userPromise) {
-    throw new Error("useUser must be used within a UserProvider");
-  }
-  return use(userPromise);
+	const userPromise = use(UserContext);
+	if (!userPromise) {
+		throw new Error('useUser must be used within a UserProvider');
+	}
+	return use(userPromise);
 }
