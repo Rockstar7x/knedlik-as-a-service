@@ -176,8 +176,8 @@ Gemini's free tier is enough for this project. To check the key and the models f
 | `npm run dev`          | Start the development server                 |
 | `npm run build`        | Production build                             |
 | `npm run start`        | Run the production build locally             |
-| `npm run lint`         | ESLint                                       |
-| `npm run format`       | Format all files with Prettier               |
+| `npm run lint`         | Oxlint (with type-aware rules)               |
+| `npm run format`       | Format all files with Oxfmt                  |
 | `npm run format:check` | Check formatting (used in CI)                |
 | `npm run typecheck`    | Generate route types and run the TS compiler |
 | `npm run db:push`      | Apply new migrations to the Supabase project |
@@ -223,7 +223,7 @@ Every page exports its own metadata with at least a `title`. The root layout add
 
 ```tsx
 export const metadata: Metadata = {
-  title: "Shopping list",
+	title: 'Shopping list'
 };
 ```
 

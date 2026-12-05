@@ -1,0 +1,28 @@
+{
+	"$schema": "./node_modules/oxfmt/configuration_schema.json",
+	"useTabs": true,
+	"singleQuote": true,
+	"quoteProps": "consistent",
+	"trailingComma": "none",
+	"arrowParens": "avoid",
+	"printWidth": 80,
+	"sortTailwindcss": {
+		"stylesheet": "./app/globals.css",
+		"functions": ["cn", "cva"]
+	},
+	"sortImports": {
+		"internalPattern": ["@/"]
+	},
+	"ignorePatterns": [
+		"node_modules",
+		".next",
+		"out",
+		"build",
+		"coverage",
+		".vercel",
+		"*.tsbuildinfo",
+		"*.log",
+		"package-lock.json",
+		"supabase/.temp"
+	]
+}
