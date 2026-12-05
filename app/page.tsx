@@ -1,25 +1,16 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
 
+import { HowItWorks } from '@/components/home/how-it-works';
+import { PlanPreview } from '@/components/home/plan-preview';
+import {
+	TodayOverview,
+	TodayOverviewSkeleton
+} from '@/components/home/today-overview';
 import { buttonVariants } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getMyPreferences } from '@/lib/data/preferences';
 import { getMyProfile } from '@/lib/data/profiles';
-
-const FEATURES = [
-	{
-		title: 'Weekly meal plans',
-		text: 'Breakfast, lunch and dinner for the whole week, matched to your preferences.'
-	},
-	{
-		title: 'Step-by-step recipes',
-		text: 'Every meal comes with ingredients, steps, prep time and macros.'
-	},
-	{
-		title: 'Automatic shopping list',
-		text: 'Ingredients from the whole plan, summed up and ready to tick off.'
-	}
-];
 
 async function UserSection() {
 	const profile = await getMyProfile();
@@ -68,6 +59,30 @@ function UserSectionSkeleton() {
 	);
 }
 
+/**
+ * Below the hero: a preview of the product for visitors, the day at a glance
+ * for signed-in users with preferences.
+ */
+async function HomeContent() {
+	const profile = await getMyProfile();
+
+	if (!profile) {
+		return (
+			<>
+				<PlanPreview />
+				<HowItWorks />
+			</>
+		);
+	}
+
+	const preferences = await getMyPreferences('/');
+	if (!preferences) {
+		return <HowItWorks />;
+	}
+
+	return <TodayOverview />;
+}
+
 export default function Home() {
 	return (
 		<div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-12 px-6 pb-6">
@@ -89,14 +104,9 @@ export default function Home() {
 					</div>
 				</section>
 
-				<section className="grid gap-6 sm:grid-cols-3">
-					{FEATURES.map(feature => (
-						<div key={feature.title} className="flex flex-col gap-1">
-							<h2 className="font-medium">{feature.title}</h2>
-							<p className="text-sm text-muted-foreground">{feature.text}</p>
-						</div>
-					))}
-				</section>
+				<Suspense fallback={<TodayOverviewSkeleton />}>
+					<HomeContent />
+				</Suspense>
 			</main>
 		</div>
 	);
