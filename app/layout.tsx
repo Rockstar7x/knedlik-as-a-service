@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
+import { Toaster } from 'sonner';
 
 import { UserProvider } from '@/components/auth/user-provider';
+import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
 import { getMyProfile } from '@/lib/data/profiles';
 
@@ -49,6 +51,8 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
 				<UserProvider userPromise={userPromise}>
 					<SiteHeader />
 					{children}
+					<SiteFooter />
+					<Toaster richColors />
 				</UserProvider>
 			</body>
 		</html>
