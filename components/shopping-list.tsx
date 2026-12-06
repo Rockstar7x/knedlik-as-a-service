@@ -1,75 +1,95 @@
 'use client';
 
-import { useState } from 'react';
+import { startTransition, useOptimistic } from 'react';
+import { toast } from 'sonner';
 
+import { toggleShoppingItem } from '@/app/plans/[id]/shopping-list/actions';
 import { ShoppingListItem } from '@/components/shopping-list-item';
 import { type ShoppingItem } from '@/lib/meals';
+import { type ShoppingListSection } from '@/lib/shopping-list';
 
 type ShoppingListProps = {
-	items: ShoppingItem[];
-	/**
-	 * Saves one checkbox and resolves to an error message, or null on success.
-	 * Without it, the checked state lives only in the browser.
-	 */
-	saveChecked?: (itemId: string, checked: boolean) => Promise<string | null>;
+	planId: string;
+	/** One section without a title for an alphabetical list. */
+	sections: ShoppingListSection[];
+	/** Shown when there are no items. */
+	emptyMessage?: string;
 };
 
-export function ShoppingList({ items, saveChecked }: ShoppingListProps) {
-	const [checkedIds, setCheckedIds] = useState<string[]>(
-		items.filter(item => item.checked).map(item => item.id)
-	);
-	const [error, setError] = useState<string | null>(null);
+type CheckedChange = { ingredientIds: string[]; checked: boolean };
 
-	function setChecked(id: string, checked: boolean) {
-		setCheckedIds(ids =>
-			checked ? [...ids, id] : ids.filter(checkedId => checkedId !== id)
-		);
-	}
-
-	async function toggleItem(id: string, checked: boolean) {
-		// Flip at once, save in the background and flip back if saving fails.
-		setChecked(id, checked);
-		if (!saveChecked) return;
-
-		setError(null);
-		const saveError = await saveChecked(id, checked);
-		if (saveError) {
-			setChecked(id, !checked);
-			setError(saveError);
+export function ShoppingList({
+	planId,
+	sections,
+	emptyMessage = 'Your shopping list is empty.'
+}: ShoppingListProps) {
+	// The checkbox flips at once; if saving fails, React drops the optimistic
+	// value when the transition ends and the saved state shows again.
+	// Items are matched by their ingredients: the same ingredient name can be
+	// in several sections, each covering different meals.
+	const [optimisticSections, setItemChecked] = useOptimistic(
+		sections,
+		(current: ShoppingListSection[], change: CheckedChange) => {
+			const changed = new Set(change.ingredientIds);
+			return current.map(section => ({
+				...section,
+				items: section.items.map(item =>
+					item.ingredientIds.every(id => changed.has(id))
+						? { ...item, checked: change.checked, partlyChecked: false }
+						: item
+				)
+			}));
 		}
+	);
+	function toggleItem(item: ShoppingItem, checked: boolean) {
+		startTransition(async () => {
+			setItemChecked({ ingredientIds: item.ingredientIds, checked });
+			const result = await toggleShoppingItem(
+				planId,
+				item.ingredientIds,
+				checked
+			);
+			if (result.error) toast.error(result.error);
+		});
 	}
 
+	const items = optimisticSections.flatMap(section => section.items);
 	if (items.length === 0) {
-		return (
-			<p className="text-sm text-muted-foreground">
-				Your shopping list is empty.
-			</p>
-		);
+		return <p className="text-sm text-muted-foreground">{emptyMessage}</p>;
 	}
+
+	const checkedCount = items.filter(item => item.checked).length;
 
 	return (
 		<div className="grid gap-2">
 			<p className="text-sm text-muted-foreground">
-				{checkedIds.length} of {items.length} items bought
+				{checkedCount} of {items.length} items bought
 			</p>
-			{error && (
-				<p role="alert" className="text-sm text-destructive">
-					{error}
-				</p>
-			)}
-			<ul className="divide-y">
-				{items.map(item => (
-					<li key={item.id}>
-						<ShoppingListItem
-							name={item.name}
-							quantity={item.quantity}
-							unit={item.unit}
-							checked={checkedIds.includes(item.id)}
-							onCheckedChange={checked => toggleItem(item.id, checked)}
-						/>
-					</li>
+			<div className="grid gap-6">
+				{optimisticSections.map(section => (
+					<section key={section.key} className="grid gap-1">
+						{section.title && (
+							<h2 className="border-b pb-2 text-sm font-semibold">
+								{section.title}
+							</h2>
+						)}
+						<ul className="divide-y">
+							{section.items.map(item => (
+								<li key={item.id}>
+									<ShoppingListItem
+										name={item.name}
+										quantity={item.quantity}
+										unit={item.unit}
+										checked={item.checked}
+										partlyChecked={item.partlyChecked}
+										onCheckedChange={checked => toggleItem(item, checked)}
+									/>
+								</li>
+							))}
+						</ul>
+					</section>
 				))}
-			</ul>
+			</div>
 		</div>
 	);
 }

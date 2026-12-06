@@ -9,6 +9,7 @@ import { getMyMealPlan, getMyMealPlans } from '@/lib/data/meal-plans';
 import { getMyShoppingList } from '@/lib/data/shopping-items';
 import { CATEGORY_LABELS } from '@/lib/labels';
 import { groupMealsByDay, type Meal, type ShoppingItem } from '@/lib/meals';
+import { mergeIngredients } from '@/lib/shopping-list';
 import { addDays, formatDay, getWeekStart } from '@/lib/week';
 
 /**
@@ -28,7 +29,7 @@ export async function TodayOverview() {
 
 	const [plan, shoppingList] = await Promise.all([
 		getMyMealPlan(summary.id),
-		getMyShoppingList(summary.id)
+		getMyShoppingList(summary.id, { kind: 'plan' })
 	]);
 	if (!plan) {
 		return <NoPlanThisWeek weekStart={thisWeek} />;
@@ -46,7 +47,13 @@ export async function TodayOverview() {
 			planId={plan.id}
 			today={today}
 			meals={meals}
-			shoppingList={shoppingList ?? []}
+			shoppingList={
+				shoppingList
+					? mergeIngredients(
+							shoppingList.meals.flatMap(meal => meal.ingredients)
+						)
+					: []
+			}
 		/>
 	);
 }

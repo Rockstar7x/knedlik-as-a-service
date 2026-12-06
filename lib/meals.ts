@@ -38,13 +38,23 @@ export type Recipe = Meal & {
 	steps: string[];
 };
 
+/**
+ * Ingredients of the shown meals (the whole plan, a day or one meal) merged
+ * by name and unit.
+ */
 export type ShoppingItem = {
+	/** Name and unit: the same item has the same id in every list. */
 	id: string;
 	name: string;
-	/** Total over all meals of the plan. */
+	/** Total over the shown meals. */
 	quantity: number;
 	unit: Unit;
+	/** Rows of meal_ingredients merged into this item. */
+	ingredientIds: string[];
+	/** All of its ingredients are checked. */
 	checked: boolean;
+	/** Some, but not all, of its ingredients are checked. */
+	partlyChecked: boolean;
 };
 
 export type PlanDay = {
@@ -62,7 +72,7 @@ export function formatQuantity(quantity: number, unit: Unit): string {
 	return `${quantityFormat.format(quantity)} ${UNIT_LABELS[unit]}`;
 }
 
-const MEAL_TYPE_ORDER: MealType[] = ['BREAKFAST', 'LUNCH', 'DINNER'];
+export const MEAL_TYPE_ORDER: MealType[] = ['BREAKFAST', 'LUNCH', 'DINNER'];
 
 export function groupMealsByDay(weekStart: string, meals: Meal[]): PlanDay[] {
 	return [0, 1, 2, 3, 4, 5, 6].map(offset => {

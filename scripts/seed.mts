@@ -392,7 +392,6 @@ async function seedUser(demo: (typeof DEMO_USERS)[number]) {
 
 	const steps: TablesInsert<'meal_steps'>[] = [];
 	const ingredients: TablesInsert<'meal_ingredients'>[] = [];
-	const shopping = new Map<string, TablesInsert<'shopping_items'>>();
 
 	meals.forEach((meal, i) => {
 		const { recipe } = planned[i];
@@ -400,32 +399,23 @@ async function seedUser(demo: (typeof DEMO_USERS)[number]) {
 			steps.push({ meal_id: meal.id, position: idx + 1, text })
 		);
 		for (const ing of recipe.ingredients) {
-			const quantity = ing.quantity * servings;
 			ingredients.push({
 				meal_id: meal.id,
 				name: ing.name,
-				quantity,
-				unit: ing.unit
+				quantity: ing.quantity * servings,
+				unit: ing.unit,
+				// Bulk inserts send NULL (not the column default) for keys that are
+				// missing from some rows, so every row must set the same keys.
+				checked: false
 			});
-
-			// Shopping list = all ingredients of the plan, summed by name + unit.
-			const key = `${ing.name}|${ing.unit}`;
-			const item = shopping.get(key);
-			if (item) {
-				item.total_quantity += quantity;
-			} else {
-				shopping.set(key, {
-					plan_id: plan.id,
-					name: ing.name,
-					total_quantity: quantity,
-					unit: ing.unit,
-					// Bulk inserts send NULL (not the column default) for keys that are
-					// missing from some rows, so every row must set the same keys.
-					checked: false
-				});
-			}
 		}
 	});
+
+	// The shopping list is computed from the ingredients. Check the ingredients
+	// of the first meal, for UI testing (fully and partly checked items).
+	for (const ing of ingredients) {
+		if (ing.meal_id === meals[0]?.id) ing.checked = true;
+	}
 
 	must(
 		await supabase.from('meal_steps').insert(steps).select('id'),
@@ -436,17 +426,9 @@ async function seedUser(demo: (typeof DEMO_USERS)[number]) {
 		'insert ingredients'
 	);
 
-	const shoppingItems = [...shopping.values()];
-	// Check a couple of items, for UI testing.
-	for (const item of shoppingItems.slice(0, 2)) item.checked = true;
-	must(
-		await supabase.from('shopping_items').insert(shoppingItems).select('id'),
-		'insert shopping items'
-	);
-
 	console.log(
 		`  ${demo.email}: ${meals.length} meals, ${steps.length} steps, ` +
-			`${ingredients.length} ingredients, ${shoppingItems.length} shopping items`
+			`${ingredients.length} ingredients`
 	);
 }
 

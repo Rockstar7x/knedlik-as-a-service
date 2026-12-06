@@ -34,11 +34,28 @@ const meals: Meal[] = [
 	}
 ];
 
+function mockItem(
+	name: string,
+	quantity: number,
+	unit: ShoppingItem['unit'],
+	state: 'checked' | 'partly' | 'none' = 'none'
+): ShoppingItem {
+	return {
+		id: `${name}|${unit}`,
+		name,
+		quantity,
+		unit,
+		ingredientIds: [],
+		checked: state === 'checked',
+		partlyChecked: state === 'partly'
+	};
+}
+
 const shoppingItems: ShoppingItem[] = [
-	{ id: '1', name: 'Eggs', quantity: 10, unit: 'PCS', checked: true },
-	{ id: '2', name: 'Potatoes', quantity: 1500, unit: 'G', checked: false },
-	{ id: '3', name: 'Milk', quantity: 500, unit: 'ML', checked: false },
-	{ id: '4', name: 'Butter', quantity: 12.5, unit: 'G', checked: false }
+	mockItem('Eggs', 10, 'PCS', 'checked'),
+	mockItem('Potatoes', 1500, 'G', 'partly'),
+	mockItem('Milk', 500, 'ML'),
+	mockItem('Butter', 12.5, 'G')
 ];
 
 export default function DesignPage() {
@@ -73,8 +90,27 @@ export default function DesignPage() {
 
 			<section className="grid gap-4">
 				<h2 className="text-xl font-semibold">Shopping list</h2>
-				<ShoppingList items={shoppingItems} />
-				<ShoppingList items={[]} />
+				{/* Not a real plan: checking an item here shows the save error. */}
+				<ShoppingList
+					planId="design"
+					sections={[{ key: 'all', title: null, items: shoppingItems }]}
+				/>
+				<ShoppingList
+					planId="design"
+					sections={[
+						{
+							key: 'monday',
+							title: 'Monday 7. 12.',
+							items: shoppingItems.slice(0, 2)
+						},
+						{
+							key: 'tuesday',
+							title: 'Tuesday 8. 12.',
+							items: shoppingItems.slice(2)
+						}
+					]}
+				/>
+				<ShoppingList planId="design" sections={[]} />
 			</section>
 
 			<section className="grid gap-6">

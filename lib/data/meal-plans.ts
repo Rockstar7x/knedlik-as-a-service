@@ -5,7 +5,6 @@ import { type GeneratedPlan, normalizeIngredientName } from '@/lib/ai';
 import { requireUser } from '@/lib/auth/dal';
 import { MEAL_COLUMNS, toMeal } from '@/lib/data/meals';
 import { type Meal } from '@/lib/meals';
-import { mergeIngredients } from '@/lib/shopping-list';
 import { createClient } from '@/lib/supabase/server';
 import { isId } from '@/lib/validation/ids';
 import { type PreferencesInput } from '@/lib/validation/preferences';
@@ -82,8 +81,8 @@ export const getMyMealPlan = cache(
 );
 
 /**
- * Deletes a meal plan of the signed-in user. Its meals, ingredients, steps and
- * shopping items go with it (on delete cascade).
+ * Deletes a meal plan of the signed-in user. Its meals, ingredients and steps
+ * go with it (on delete cascade).
  *
  * Returns false if the plan does not exist or is not the user's.
  */
@@ -202,19 +201,7 @@ export async function createMealPlan(planData: {
 			.insert(steps);
 		if (stepsError)
 			throw new Error(`Failed to save steps: ${stepsError.message}`);
-
-		const shoppingItems = mergeIngredients(plan.meals).map(ingredient => ({
-			plan_id: planId,
-			name: ingredient.name,
-			total_quantity: ingredient.quantity,
-			unit: ingredient.unit
-		}));
-
-		const { error: shoppingError } = await supabase
-			.from('shopping_items')
-			.insert(shoppingItems);
-		if (shoppingError)
-			throw new Error(`Failed to save shopping list: ${shoppingError.message}`);
+		// The shopping list is computed from meal_ingredients when it is shown.
 	} catch (error) {
 		await supabase.from('meal_plans').delete().eq('id', planId);
 		throw error;

@@ -10,6 +10,8 @@ type ShoppingListItemProps = {
 	quantity: number;
 	unit: Unit;
 	checked: boolean;
+	/** Bought for some of the meals only; clicking checks it for all. */
+	partlyChecked?: boolean;
 	onCheckedChange: (checked: boolean) => void;
 };
 
@@ -18,6 +20,7 @@ export function ShoppingListItem({
 	quantity,
 	unit,
 	checked,
+	partlyChecked = false,
 	onCheckedChange
 }: ShoppingListItemProps) {
 	return (
@@ -25,6 +28,7 @@ export function ShoppingListItem({
 			<Label className="min-w-0 flex-1 gap-3 leading-snug">
 				<Checkbox
 					checked={checked}
+					indeterminate={partlyChecked}
 					onCheckedChange={value => onCheckedChange(value)}
 				/>
 				<span
@@ -34,6 +38,11 @@ export function ShoppingListItem({
 					)}
 				>
 					{name}
+					{partlyChecked && (
+						<span className="ml-2 text-xs text-muted-foreground">
+							partly bought
+						</span>
+					)}
 				</span>
 			</Label>
 			<span
