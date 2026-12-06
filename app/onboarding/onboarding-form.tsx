@@ -1,22 +1,18 @@
 'use client';
 
-import { useActionState, type ReactNode } from 'react';
+import { useActionState } from 'react';
+import { toast } from 'sonner';
 
 import {
 	savePreferences,
+	type PreferencesFormMode,
 	type PreferencesFormState,
 	type PreferencesFormValues
 } from '@/app/onboarding/actions';
 import { ChoiceGroup } from '@/components/choice-group';
 import { FormField } from '@/components/form-field';
+import { FormSection } from '@/components/form-section';
 import { Button } from '@/components/ui/button';
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle
-} from '@/components/ui/card';
 import {
 	ALLERGEN_LABELS,
 	APPLIANCE_LABELS,
@@ -33,52 +29,41 @@ import {
 
 const initialState: PreferencesFormState = {};
 
-/** A titled group of related questions, one card per group. */
-function Section({
-	title,
-	description,
-	children
-}: {
-	title: string;
-	description: string;
-	children: ReactNode;
-}) {
-	return (
-		<Card>
-			<CardHeader className="border-b">
-				<CardTitle>
-					<h2 className="text-lg font-semibold">{title}</h2>
-				</CardTitle>
-				<CardDescription>{description}</CardDescription>
-			</CardHeader>
-			<CardContent className="grid gap-6">{children}</CardContent>
-		</Card>
-	);
-}
-
 export function OnboardingForm({
 	defaults,
-	isEditing
+	mode
 }: {
-	/** Saved preferences, or sensible defaults for a first-time user. */
 	defaults: PreferencesFormValues;
-	/** True if the user already has preferences and is changing them. */
-	isEditing: boolean;
+	mode: PreferencesFormMode;
 }) {
 	const [state, formAction, pending] = useActionState(
-		savePreferences,
+		// Only the profile stays on the page and confirms the save with a toast.
+		// The other modes redirect, so they use the action as it is.
+		mode === 'profile'
+			? async (prev: PreferencesFormState, formData: FormData) => {
+					const next = await savePreferences(mode, prev, formData);
+					if (next.saved) toast.success('Preferences saved.');
+					return next;
+				}
+			: savePreferences.bind(null, mode),
 		initialState
 	);
 	// After a failed submit, show what the user sent, not the saved values.
 	const values = state.values ?? defaults;
 	const errors = state.fieldErrors;
-
+	const isEditing = mode !== 'onboarding';
 	return (
 		<>
 			<div className="grid gap-1">
-				<h1 className="text-2xl font-semibold">
+				<h2
+					className={
+						mode === 'profile'
+							? 'text-xl font-semibold'
+							: 'text-2xl font-semibold'
+					}
+				>
 					{isEditing ? 'Your preferences' : "Let's set up your meal plans"}
-				</h1>
+				</h2>
 				<p className="text-sm text-muted-foreground">
 					{isEditing
 						? 'Changes apply to the next meal plan you generate. Existing plans stay as they are.'
@@ -88,7 +73,7 @@ export function OnboardingForm({
 
 			{/* noValidate: validation messages come from the zod schema on the server. */}
 			<form action={formAction} noValidate className="grid gap-6">
-				<Section
+				<FormSection
 					title="What you eat"
 					description="Diet, allergies and what you'd rather skip."
 				>
@@ -136,9 +121,9 @@ export function OnboardingForm({
 						defaultValue={values.dailyKcalTarget}
 						errors={errors?.dailyKcalTarget}
 					/>
-				</Section>
+				</FormSection>
 
-				<Section
+				<FormSection
 					title="Your plan"
 					description="Which meals to plan, for how many people and how much to spend."
 				>
@@ -172,9 +157,9 @@ export function OnboardingForm({
 						defaultValue={values.weeklyBudgetCzk}
 						errors={errors?.weeklyBudgetCzk}
 					/>
-				</Section>
+				</FormSection>
 
-				<Section
+				<FormSection
 					title="How you cook"
 					description="So the recipes match your kitchen and your time."
 				>
@@ -206,7 +191,7 @@ export function OnboardingForm({
 						defaultValue={values.maxPrepMinutes}
 						errors={errors?.maxPrepMinutes}
 					/>
-				</Section>
+				</FormSection>
 
 				<div className="flex flex-wrap items-center gap-4">
 					<Button type="submit" size="lg" disabled={pending}>

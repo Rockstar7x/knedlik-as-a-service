@@ -1,7 +1,7 @@
 import 'server-only';
 import { cache } from 'react';
 
-import { getCurrentUser } from '@/lib/auth/dal';
+import { getCurrentUser, requireUser } from '@/lib/auth/dal';
 import { createClient } from '@/lib/supabase/server';
 
 /** What the UI may know about the signed-in user. Keep it narrow. */
@@ -26,3 +26,17 @@ export const getMyProfile = cache(async (): Promise<ProfileDTO | null> => {
 	// A missing row means the signup trigger failed; still show who is signed in.
 	return data ?? { name: null, email: user.email ?? '' };
 });
+
+/** Renames the signed-in user. False if they have no profile row. */
+export async function updateMyName(name: string): Promise<boolean> {
+	const user = await requireUser('/profile');
+
+	const supabase = await createClient();
+	const { data, error } = await supabase
+		.from('profiles')
+		.update({ name })
+		.eq('id', user.id)
+		.select('id');
+	if (error) throw new Error(`Failed to update profile: ${error.message}`);
+	return data.length > 0;
+}
