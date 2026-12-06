@@ -28,8 +28,8 @@ export function SiteNav() {
 								href={href}
 								aria-current={isActive ? 'page' : undefined}
 								className={cn(
-									'inline-flex h-8 items-center rounded-4xl px-3 text-sm font-medium text-primary-foreground/75 transition-colors hover:bg-primary-foreground/15 hover:text-primary-foreground focus-visible:ring-3 focus-visible:ring-primary-foreground/50 focus-visible:outline-none',
-									isActive && 'bg-primary-foreground/20 text-primary-foreground'
+									'inline-flex h-8 items-center rounded-4xl px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none',
+									isActive && 'bg-muted text-foreground'
 								)}
 							>
 								{label}
