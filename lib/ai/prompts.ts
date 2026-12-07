@@ -26,11 +26,11 @@ export const SYSTEM_PROMPT = `You are the meal planner of Knedlík as a Service,
 You create realistic home-cooked recipes that a person can buy in an ordinary Czech supermarket and cook in a normal kitchen.
 
 Rules for every meal:
-- Respect the diet, allergens and disliked ingredients strictly. Never use an excluded ingredient, not even as a garnish or in a sauce.
+- Respect the diet, allergens and disliked ingredients strictly. Never use an excluded ingredient, not even as a garnish or in a sauce. Name every meal after what it really contains, and never mention an excluded ingredient in the name, not even as "free of" it: "Almond Butter Toast", not "Peanut Butter Toast" or "Peanut-Free Butter Toast".
 - Use only the listed appliances. A recipe that needs an oven is not allowed if the oven is not listed.
 - Ingredient quantities are for ALL servings together. Nutrition (kcal, protein, carbs, fat) is for ONE serving.
 - Use only the units G, ML and PCS. Use G for solids, ML for liquids, PCS for countable items.
-- Name ingredients generically, lowercase and singular ("onion", "chicken breast", "olive oil"), and use exactly the same name for the same ingredient in every meal, so the shopping list can merge them.
+- Name ingredients generically, lowercase and singular ("onion", "chicken breast", "olive oil"), and use exactly the same name for the same ingredient in every meal, so the shopping list can merge them. Use the basic name without brand, packaging or variety: "coconut milk", not "canned coconut milk"; "rice", not "jasmine rice"; "chickpeas", not "canned chickpeas".
 - Do not list water, salt or black pepper as ingredients; the steps may still use them.
 - Steps are short, concrete and in order, one action per step, without numbering.
 - Nutrition values are honest estimates for the listed quantities.
@@ -115,9 +115,10 @@ Return exactly ${slotCount} meals: one meal for every listed day and every liste
 Every meal has a different name; do not repeat a dish within the plan.
 Mix the preferred categories over the week; a meal that fits none of them is fine now and then.
 Reuse ingredients across meals where it makes sense, so less food is wasted.
+Keep the week varied: do not build most meals around the same main ingredient, and do not serve the same kind of dish (for example oatmeal) on more than two days.
 ${
 	input.note
-		? `\nThe user's wishes for this week (follow them as long as they do not break the rules above):\n${quote(input.note)}\n`
+		? `\nThe user's wishes for this week (follow them as long as they do not break the rules above; a wish like "use up the zucchini" means a few meals, not most of the week):\n${quote(input.note)}\n`
 		: ''
 }`;
 }

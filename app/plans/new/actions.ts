@@ -90,5 +90,6 @@ export async function generatePlan(
 		};
 	}
 
-	redirect(`/plans/${planId}`);
+	// ?created=1 makes the plan page confirm the new plan with a toast.
+	redirect(`/plans/${planId}?created=1`);
 }

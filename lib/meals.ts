@@ -67,8 +67,23 @@ const quantityFormat = new Intl.NumberFormat('en', {
 	maximumFractionDigits: 1
 });
 
-/** 1500, "G" -> "1,500 g" */
+// Kilograms and litres keep two decimals, so 1250 g is "1.25 kg".
+const largeQuantityFormat = new Intl.NumberFormat('en', {
+	maximumFractionDigits: 2
+});
+
+/** Units shown as thousands from 1000 up: 1500 g is easier to read as 1.5 kg. */
+const LARGER_UNITS: Partial<Record<Unit, string>> = { G: 'kg', ML: 'l' };
+
+/**
+ * 250, "G" -> "250 g"; 1500, "G" -> "1.5 kg"; 1000, "ML" -> "1 l";
+ * 12, "PCS" -> "12 pcs". Only the display changes, the data stays in g and ml.
+ */
 export function formatQuantity(quantity: number, unit: Unit): string {
+	const largerUnit = LARGER_UNITS[unit];
+	if (largerUnit && quantity >= 1000) {
+		return `${largeQuantityFormat.format(quantity / 1000)} ${largerUnit}`;
+	}
 	return `${quantityFormat.format(quantity)} ${UNIT_LABELS[unit]}`;
 }
 

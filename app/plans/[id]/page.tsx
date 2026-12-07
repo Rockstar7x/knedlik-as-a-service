@@ -11,6 +11,7 @@ import { groupMealsByDay } from '@/lib/meals';
 import { formatWeek } from '@/lib/week';
 
 import { DeletePlanButton } from './delete-plan-button';
+import { PlanCreatedToast } from './plan-created-toast';
 
 type MealPlanPageProps = PageProps<'/plans/[id]'>;
 
@@ -96,6 +97,10 @@ export default function MealPlanPage({ params }: MealPlanPageProps) {
 		<main className="mx-auto grid w-full max-w-4xl gap-8 px-6 pb-6">
 			<Suspense fallback={<WeekPlanSkeleton />}>
 				<WeekPlan params={params} />
+			</Suspense>
+			{/* useSearchParams() reads request-time data. */}
+			<Suspense>
+				<PlanCreatedToast />
 			</Suspense>
 		</main>
 	);

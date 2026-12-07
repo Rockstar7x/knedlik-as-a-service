@@ -10,11 +10,12 @@ import { getMyShoppingList } from '@/lib/data/shopping-items';
 import { CATEGORY_LABELS } from '@/lib/labels';
 import { groupMealsByDay, type Meal, type ShoppingItem } from '@/lib/meals';
 import { mergeIngredients } from '@/lib/shopping-list';
+import { shoppingListHref } from '@/lib/validation/shopping-list';
 import { addDays, formatDay, getWeekStart } from '@/lib/week';
 
 /**
  * The signed-in user's day at a glance: today's meals from this week's plan
- * and how far the shopping list is. Offers to create the plan if there is none.
+ * and how far today's shopping list is. Offers to create the plan if there is none.
  */
 export async function TodayOverview() {
 	const plans = await getMyMealPlans('/');
@@ -27,17 +28,19 @@ export async function TodayOverview() {
 		return <NoPlanThisWeek weekStart={thisWeek} />;
 	}
 
+	// Today's date as the plan stores it: the matching day of this week.
+	const daysSinceMonday = (now.getDay() + 6) % 7;
+	const today = addDays(thisWeek, daysSinceMonday);
+
+	// Only today's shopping: the card belongs to today's overview.
 	const [plan, shoppingList] = await Promise.all([
 		getMyMealPlan(summary.id),
-		getMyShoppingList(summary.id, { kind: 'plan' })
+		getMyShoppingList(summary.id, { kind: 'day', date: today })
 	]);
 	if (!plan) {
 		return <NoPlanThisWeek weekStart={thisWeek} />;
 	}
 
-	// Today's date as the plan stores it: the matching day of this week.
-	const daysSinceMonday = (now.getDay() + 6) % 7;
-	const today = addDays(thisWeek, daysSinceMonday);
 	const meals =
 		groupMealsByDay(plan.weekStart, plan.meals).find(day => day.date === today)
 			?.meals ?? [];
@@ -143,7 +146,7 @@ export function TodayOverviewView({
 				</div>
 
 				<Link
-					href={`/plans/${planId}/shopping-list`}
+					href={shoppingListHref(planId, { kind: 'day', date: today })}
 					className="group grid content-start gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10 transition-shadow outline-none hover:ring-primary/50 focus-visible:ring-3 focus-visible:ring-ring/50"
 				>
 					<div className="flex items-center gap-2">
@@ -152,11 +155,13 @@ export function TodayOverviewView({
 							aria-hidden
 						/>
 						<h3 className="font-medium group-hover:text-primary">
-							Shopping list
+							Today's shopping
 						</h3>
 					</div>
 					{items.length === 0 ? (
-						<p className="text-sm text-muted-foreground">No items.</p>
+						<p className="text-sm text-muted-foreground">
+							Nothing to buy for today.
+						</p>
 					) : (
 						<>
 							<p className="text-sm">
@@ -169,7 +174,7 @@ export function TodayOverviewView({
 							<progress
 								value={checkedCount}
 								max={items.length}
-								aria-label="Shopping list progress"
+								aria-label="Today's shopping progress"
 								className="h-2 w-full appearance-none overflow-hidden rounded-full bg-muted [&::-moz-progress-bar]:rounded-full [&::-moz-progress-bar]:bg-chart-2 [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-chart-2"
 							/>
 							<p className="text-xs text-muted-foreground">
