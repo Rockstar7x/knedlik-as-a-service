@@ -48,7 +48,7 @@ Team project for the course PV247 (Modern Development of User Interfaces) at FI 
 
 - Days covered by the plan with the chosen meals for each day. A meal card shows the name, category tag, preparation time and number of servings.
 - Daily total of kcal and macros.
-- Link to the shopping list of the plan.
+- Link to the shopping list of the plan, of each day and of each meal.
 
 ### Recipe detail
 
@@ -64,6 +64,7 @@ Team project for the course PV247 (Modern Development of User Interfaces) at FI 
 - Contains ingredients and their total quantities for the plan. Identical ingredients are merged into one item.
 - Each item has a "have it / bought" checkbox. The checked state is saved.
 - When a meal is replaced, the list is updated. New items and items with a changed quantity become unchecked.
+- Besides the whole plan, a shopping list can be shown for one day or one meal. All lists share the checked state: checking an item in the list of a day checks it for that day's meals, and an item of the whole plan shows as partly checked when only some of its meals are.
 
 ## Tech stack
 
@@ -131,11 +132,12 @@ npx supabase link --project-ref <project-ref>
 | `preferences`      | The user's current preferences: meals of the day, categories, appliances, servings, diet, allergens, disliked ingredients, cooking time, daily kcal, cooking skill, weekly budget |
 | `meal_plans`       | One plan per user and week (`week_start` is a Monday), with a snapshot of the preferences it was generated with                                                                   |
 | `meals`            | Meals of a plan by date and meal of the day, with category, preparation time, kcal and macros per serving                                                                         |
-| `meal_ingredients` | Ingredients of a meal, quantities for all servings of the plan                                                                                                                    |
+| `meal_ingredients` | Ingredients of a meal, quantities for all servings of the plan, with the shopping list checked flag                                                                               |
 | `meal_steps`       | Numbered steps of a meal                                                                                                                                                          |
-| `shopping_items`   | Merged ingredients of a plan (one row per name and unit) with a checked flag                                                                                                      |
 
 Every table has RLS enabled: a user can read and write only their own rows. The plan keeps its own copy of all preference columns because changing the profile must not affect existing plans, and replacing a meal must use the preferences the plan was generated with.
+
+The shopping list is not stored. It is computed from `meal_ingredients` (merged by name and unit, see `lib/shopping-list.ts`) for the whole plan, one day or one meal, so the checked flag lives on each ingredient and all lists agree.
 
 ### Changing the schema
 

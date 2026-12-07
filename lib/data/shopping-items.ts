@@ -1,144 +1,215 @@
 import 'server-only';
-import { normalizeIngredientName } from '@/lib/ai';
 import { requireUser } from '@/lib/auth/dal';
 import { type ShoppingItem } from '@/lib/meals';
-import { mergeIngredients } from '@/lib/shopping-list';
+import {
+	type ShoppingIngredient,
+	shoppingItemKey,
+	type ShoppingMeal
+} from '@/lib/shopping-list';
 import { createClient } from '@/lib/supabase/server';
 import { isId } from '@/lib/validation/ids';
+import { type ShoppingListScope } from '@/lib/validation/shopping-list';
+import { addDays } from '@/lib/week';
+
+// Shopping lists are computed from meal_ingredients: this returns the meals
+// with their ingredients and groupShoppingList() in lib/shopping-list.ts
+// merges and sorts them.
+
+export type ShoppingListDTO = {
+	weekStart: string;
+	/** The meal the list is for, if it is the list of one meal. */
+	meal: { id: string; name: string } | null;
+	/** The meals the list is for, with their ingredients. */
+	meals: ShoppingMeal[];
+};
 
 /**
- * Shopping list of a plan, sorted by name. Null if the plan does not exist or
- * is not the signed-in user's; an empty array if the plan has no items.
+ * Shopping list of a plan, one day of it or one meal of it. Null if the plan
+ * does not exist or is not the signed-in user's, or if the day is not in the
+ * plan's week or the meal is not in the plan.
  */
 export async function getMyShoppingList(
-	planId: string
-): Promise<ShoppingItem[] | null> {
+	planId: string,
+	scope: ShoppingListScope
+): Promise<ShoppingListDTO | null> {
 	const user = await requireUser(`/plans/${planId}/shopping-list`);
 	if (!isId(planId)) return null;
-
-	// Queried through the plan, so a missing plan (null) can be told apart from
-	// an empty list.
-	const supabase = await createClient();
-	const { data, error } = await supabase
-		.from('meal_plans')
-		.select('shopping_items(id, name, total_quantity, unit, checked)')
-		.eq('id', planId)
-		.eq('user_id', user.id)
-		.order('name', { referencedTable: 'shopping_items' })
-		.maybeSingle();
-	if (error) throw new Error(`Failed to load shopping list: ${error.message}`);
-	if (!data) return null;
-
-	return data.shopping_items.map(item => ({
-		id: item.id,
-		name: item.name,
-		quantity: item.total_quantity,
-		unit: item.unit,
-		checked: item.checked
-	}));
-}
-
-/**
- * Saves the "have it / bought" state of one item of the signed-in user's plan.
- *
- * Returns false if the item does not exist, does not belong to the plan, or
- * the plan is not the user's.
- */
-export async function setMyShoppingItemChecked(
-	planId: string,
-	itemId: string,
-	checked: boolean
-): Promise<boolean> {
-	const user = await requireUser(`/plans/${planId}/shopping-list`);
-	if (!isId(planId) || !isId(itemId)) return false;
-
-	const supabase = await createClient();
-	const { data: owned, error: ownedError } = await supabase
-		.from('shopping_items')
-		.select('id, meal_plans!inner(user_id)')
-		.eq('id', itemId)
-		.eq('plan_id', planId)
-		.eq('meal_plans.user_id', user.id)
-		.maybeSingle();
-	if (ownedError) {
-		throw new Error(`Failed to load shopping item: ${ownedError.message}`);
-	}
-	if (!owned) return false;
-
-	const { error } = await supabase
-		.from('shopping_items')
-		.update({ checked })
-		.eq('id', itemId)
-		.eq('plan_id', planId);
-	if (error) throw new Error(`Failed to save shopping item: ${error.message}`);
-
-	return true;
-}
-
-const QUANTITY_TOLERANCE = 0.001;
-
-export async function syncShoppingList(planId: string): Promise<void> {
-	const user = await requireUser(`/plans/${planId}/shopping-list`);
-	if (!isId(planId)) throw new Error('Meal plan not found.');
 
 	const supabase = await createClient();
 	const { data, error } = await supabase
 		.from('meal_plans')
 		.select(
-			'meals(meal_ingredients(name, quantity, unit)), shopping_items(id, name, total_quantity, unit, checked)'
+			'week_start, meals(id, date, meal_type, name, meal_ingredients(id, name, quantity, unit, checked))'
 		)
 		.eq('id', planId)
 		.eq('user_id', user.id)
 		.maybeSingle();
 	if (error) throw new Error(`Failed to load shopping list: ${error.message}`);
+	if (!data) return null;
+
+	let meals = data.meals;
+	let meal: ShoppingListDTO['meal'] = null;
+
+	if (scope.kind === 'day') {
+		const weekDays = [0, 1, 2, 3, 4, 5, 6].map(offset =>
+			addDays(data.week_start, offset)
+		);
+		if (!weekDays.includes(scope.date)) return null;
+		meals = meals.filter(m => m.date === scope.date);
+	} else if (scope.kind === 'meal') {
+		meals = meals.filter(m => m.id === scope.mealId);
+		if (meals.length === 0) return null;
+		meal = { id: meals[0].id, name: meals[0].name };
+	}
+
+	return {
+		weekStart: data.week_start,
+		meal,
+		meals: meals.map(m => ({
+			id: m.id,
+			date: m.date,
+			mealType: m.meal_type,
+			name: m.name,
+			ingredients: m.meal_ingredients
+		}))
+	};
+}
+
+/**
+ * Checks or unchecks ingredients of the signed-in user's plan (all the
+ * ingredients merged into one shopping item). False if the plan is not the
+ * user's or none of the ingredients is in it.
+ */
+export async function setMyIngredientsChecked(
+	planId: string,
+	ingredientIds: string[],
+	checked: boolean
+): Promise<boolean> {
+	const user = await requireUser(`/plans/${planId}/shopping-list`);
+	if (!isId(planId) || !ingredientIds.every(isId)) return false;
+
+	const mealIds = await getMyPlanMealIds(planId, user.id);
+	if (!mealIds) return false;
+
+	const supabase = await createClient();
+	const { data, error } = await supabase
+		.from('meal_ingredients')
+		.update({ checked })
+		.in('id', ingredientIds)
+		.in('meal_id', mealIds)
+		.select('id');
+	if (error) throw new Error(`Failed to update ingredients: ${error.message}`);
+	return data.length > 0;
+}
+
+const QUANTITY_TOLERANCE = 0.001;
+
+/**
+ * Call after the ingredients of a meal were replaced. New and changed shopping
+ * items become unchecked, unchanged ones keep their check:
+ *
+ *   - an item whose total over the plan changed (new, removed or different
+ *     quantity) is unchecked everywhere in the plan
+ *   - the new ingredients of an unchanged item are checked if all the old
+ *     ones were
+ *
+ * @param before ingredients of the meal before it was replaced
+ */
+export async function updateChecksAfterReplace(
+	planId: string,
+	mealId: string,
+	before: Omit<ShoppingIngredient, 'id'>[]
+): Promise<void> {
+	const user = await requireUser(`/plans/${planId}/meals/${mealId}`);
+	if (!isId(planId)) throw new Error('Meal plan not found.');
+
+	const supabase = await createClient();
+	const { data, error } = await supabase
+		.from('meal_plans')
+		.select('meals(id, meal_ingredients(id, name, quantity, unit))')
+		.eq('id', planId)
+		.eq('user_id', user.id)
+		.maybeSingle();
+	if (error) throw new Error(`Failed to load ingredients: ${error.message}`);
 	if (!data) throw new Error('Meal plan not found.');
 
-	const existingByKey = new Map(
-		data.shopping_items.map(item => [
-			`${normalizeIngredientName(item.name)}|${item.unit}`,
-			item
-		])
+	const rows = data.meals.flatMap(meal =>
+		meal.meal_ingredients.map(row => ({ ...row, mealId: meal.id }))
+	);
+	const after = rows.filter(row => row.mealId === mealId);
+
+	// The rest of the plan did not change, so the plan total of an item changed
+	// exactly when the meal's total of it changed.
+	const beforeTotals = totalsByKey(before);
+	const afterTotals = totalsByKey(after);
+	const changedKeys = new Set(
+		[...beforeTotals.keys(), ...afterTotals.keys()].filter(
+			key =>
+				Math.abs(
+					(beforeTotals.get(key)?.quantity ?? 0) -
+						(afterTotals.get(key)?.quantity ?? 0)
+				) >= QUANTITY_TOLERANCE
+		)
 	);
 
-	const rows = mergeIngredients(
-		data.meals.map(meal => ({ ingredients: meal.meal_ingredients }))
-	).map(item => {
-		const existing = existingByKey.get(`${item.name}|${item.unit}`);
-		const unchanged =
-			existing !== undefined &&
-			Math.abs(existing.total_quantity - item.quantity) < QUANTITY_TOLERANCE;
-		return {
-			plan_id: planId,
-			name: item.name,
-			unit: item.unit,
-			total_quantity: item.quantity,
-			checked: unchanged ? existing.checked : false
-		};
-	});
+	const toCheck = after
+		.filter(row => {
+			const key = shoppingItemKey(row);
+			return !changedKeys.has(key) && beforeTotals.get(key)?.allChecked;
+		})
+		.map(row => row.id);
+	const toUncheck = rows
+		.filter(row => changedKeys.has(shoppingItemKey(row)))
+		.map(row => row.id);
 
-	const keptKeys = new Set(rows.map(row => `${row.name}|${row.unit}`));
-	const removedIds = data.shopping_items
-		.filter(item => !keptKeys.has(`${item.name}|${item.unit}`))
-		.map(item => item.id);
-
-	if (removedIds.length > 0) {
-		const { error: deleteError } = await supabase
-			.from('shopping_items')
-			.delete()
-			.in('id', removedIds);
-		if (deleteError) {
+	for (const [ids, checked] of [
+		[toCheck, true],
+		[toUncheck, false]
+	] as const) {
+		if (ids.length === 0) continue;
+		const { error: updateError } = await supabase
+			.from('meal_ingredients')
+			.update({ checked })
+			.in('id', ids);
+		if (updateError) {
 			throw new Error(
-				`Failed to remove shopping items: ${deleteError.message}`
+				`Failed to update shopping checks: ${updateError.message}`
 			);
 		}
 	}
+}
 
-	if (rows.length > 0) {
-		const { error: upsertError } = await supabase
-			.from('shopping_items')
-			.upsert(rows, { onConflict: 'plan_id,name,unit' });
-		if (upsertError) {
-			throw new Error(`Failed to update shopping list: ${upsertError.message}`);
-		}
+function totalsByKey(
+	ingredients: {
+		name: string;
+		quantity: number;
+		unit: ShoppingItem['unit'];
+		checked?: boolean;
+	}[]
+) {
+	const totals = new Map<string, { quantity: number; allChecked: boolean }>();
+	for (const ingredient of ingredients) {
+		const key = shoppingItemKey(ingredient);
+		const total = totals.get(key) ?? { quantity: 0, allChecked: true };
+		total.quantity += ingredient.quantity;
+		total.allChecked &&= ingredient.checked === true;
+		totals.set(key, total);
 	}
+	return totals;
+}
+
+/** Ids of the meals of the user's plan, or null if it is not the user's. */
+async function getMyPlanMealIds(
+	planId: string,
+	userId: string
+): Promise<string[] | null> {
+	const supabase = await createClient();
+	const { data, error } = await supabase
+		.from('meal_plans')
+		.select('meals(id)')
+		.eq('id', planId)
+		.eq('user_id', userId)
+		.maybeSingle();
+	if (error) throw new Error(`Failed to load meal plan: ${error.message}`);
+	return data ? data.meals.map(meal => meal.id) : null;
 }

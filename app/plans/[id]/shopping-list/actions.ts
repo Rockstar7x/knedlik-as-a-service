@@ -1,29 +1,48 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
+import { refresh } from 'next/cache';
 import { unstable_rethrow } from 'next/navigation';
+import { z } from 'zod';
 
-import { setMyShoppingItemChecked } from '@/lib/data/shopping-items';
+import { setMyIngredientsChecked } from '@/lib/data/shopping-items';
 
-/** Saves one checkbox. Returns an error message, or null on success. */
-export async function setItemChecked(
+export type ToggleShoppingItemResult = { error?: string };
+
+// Server actions are public endpoints, so the arguments are checked at runtime
+// even though TypeScript already types them.
+const argsSchema = z.tuple([
+	z.string(),
+	z.array(z.string()).min(1).max(500),
+	z.boolean()
+]);
+
+/**
+ * Saves whether a shopping item is bought: checks or unchecks all the
+ * ingredients merged into it.
+ */
+export async function toggleShoppingItem(
 	planId: string,
-	itemId: string,
+	ingredientIds: string[],
 	checked: boolean
-): Promise<string | null> {
-	// Arguments come from the client as-is, so check the one the data layer
-	// does not (ids are checked there).
-	if (typeof checked !== 'boolean') return 'Invalid request.';
+): Promise<ToggleShoppingItemResult> {
+	const parsed = argsSchema.safeParse([planId, ingredientIds, checked]);
+	if (!parsed.success) {
+		return { error: 'Could not save the item. Please try again.' };
+	}
 
 	try {
-		const saved = await setMyShoppingItemChecked(planId, itemId, checked);
-		if (!saved) return 'This item could not be found.';
+		const updated = await setMyIngredientsChecked(...parsed.data);
+		if (!updated) {
+			return { error: 'This item no longer exists. Reload the page.' };
+		}
 	} catch (error) {
 		unstable_rethrow(error);
 		console.error('Error saving shopping item:', error);
-		return 'Could not save the change. Please try again.';
+		return { error: 'Could not save the item. Please try again.' };
 	}
 
-	revalidatePath(`/plans/${planId}/shopping-list`);
-	return null;
+	// Re-render the list with the saved values, so the optimistic state and the
+	// server state agree.
+	refresh();
+	return {};
 }

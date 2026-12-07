@@ -1,5 +1,6 @@
 'use server';
 
+import { refresh } from 'next/cache';
 import { redirect, unstable_rethrow } from 'next/navigation';
 import { z } from 'zod';
 
@@ -17,7 +18,6 @@ export type PreferencesFormValues = {
 	servings: string;
 	diet: string;
 	allergens: string[];
-	/** Comma-separated, e.g. "mushrooms, coriander". */
 	dislikedIngredients: string;
 	maxPrepMinutes: string;
 	dailyKcalTarget: string;
@@ -26,13 +26,17 @@ export type PreferencesFormValues = {
 };
 
 export type PreferencesFormState = {
-	/** Error not tied to one field, e.g. a database failure. */
 	formError?: string;
-	/** Validation messages per form field. */
 	fieldErrors?: Partial<Record<string, string[]>>;
-	/** Submitted values to refill the form with after an error. */
 	values?: PreferencesFormValues;
+	saved?: boolean;
 };
+
+/**
+ * Where the form is used. Onboarding (and editing from /onboarding) continues
+ * to the plans; the profile page stays and confirms the save.
+ */
+export type PreferencesFormMode = 'onboarding' | 'edit' | 'profile';
 
 function asStrings(entries: FormDataEntryValue[]) {
 	return entries.filter((entry): entry is string => typeof entry === 'string');
@@ -42,7 +46,9 @@ function asString(entry: FormDataEntryValue | null) {
 	return typeof entry === 'string' ? entry : '';
 }
 
+/** Bound to a mode in the form: savePreferences.bind(null, mode). */
 export async function savePreferences(
+	mode: PreferencesFormMode,
 	_prev: PreferencesFormState,
 	formData: FormData
 ): Promise<PreferencesFormState> {
@@ -78,6 +84,12 @@ export async function savePreferences(
 			formError: 'Could not save your preferences. Please try again.',
 			values
 		};
+	}
+
+	if (mode === 'profile') {
+		// Re-render the page with the saved values as the new defaults.
+		refresh();
+		return { saved: true };
 	}
 
 	// Outside try/catch: redirect() works by throwing.

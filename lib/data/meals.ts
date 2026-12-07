@@ -8,7 +8,7 @@ import {
 	type PlanPreferences
 } from '@/lib/ai';
 import { requireUser } from '@/lib/auth/dal';
-import { syncShoppingList } from '@/lib/data/shopping-items';
+import { updateChecksAfterReplace } from '@/lib/data/shopping-items';
 import { type Meal, type Recipe } from '@/lib/meals';
 import type { Tables } from '@/lib/supabase/database.types';
 import { createClient } from '@/lib/supabase/server';
@@ -145,7 +145,9 @@ export async function replaceMeal(
 	const supabase = await createClient();
 	const { data: owned, error: ownedError } = await supabase
 		.from('meals')
-		.select('id, meal_plans!inner(user_id)')
+		.select(
+			'id, meal_plans!inner(user_id), meal_ingredients(name, quantity, unit, checked)'
+		)
 		.eq('id', mealId)
 		.eq('plan_id', planId)
 		.eq('meal_plans.user_id', user.id)
@@ -212,5 +214,7 @@ export async function replaceMeal(
 		throw new Error(`Failed to save ingredients: ${ingredientsError.message}`);
 	}
 
-	await syncShoppingList(planId);
+	// The ingredients before the replacement decide which shopping items stay
+	// checked: new and changed items become unchecked.
+	await updateChecksAfterReplace(planId, mealId, owned.meal_ingredients);
 }

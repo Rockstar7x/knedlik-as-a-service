@@ -16,6 +16,7 @@ export type Database = {
 		Tables: {
 			meal_ingredients: {
 				Row: {
+					checked: boolean;
 					id: string;
 					meal_id: string;
 					name: string;
@@ -23,6 +24,7 @@ export type Database = {
 					unit: Database['public']['Enums']['unit'];
 				};
 				Insert: {
+					checked?: boolean;
 					id?: string;
 					meal_id: string;
 					name: string;
@@ -30,6 +32,7 @@ export type Database = {
 					unit: Database['public']['Enums']['unit'];
 				};
 				Update: {
+					checked?: boolean;
 					id?: string;
 					meal_id?: string;
 					name?: string;
@@ -269,41 +272,6 @@ export type Database = {
 					name?: string | null;
 				};
 				Relationships: [];
-			};
-			shopping_items: {
-				Row: {
-					checked: boolean;
-					id: string;
-					name: string;
-					plan_id: string;
-					total_quantity: number;
-					unit: Database['public']['Enums']['unit'];
-				};
-				Insert: {
-					checked?: boolean;
-					id?: string;
-					name: string;
-					plan_id: string;
-					total_quantity: number;
-					unit: Database['public']['Enums']['unit'];
-				};
-				Update: {
-					checked?: boolean;
-					id?: string;
-					name?: string;
-					plan_id?: string;
-					total_quantity?: number;
-					unit?: Database['public']['Enums']['unit'];
-				};
-				Relationships: [
-					{
-						foreignKeyName: 'shopping_items_plan_id_fkey';
-						columns: ['plan_id'];
-						isOneToOne: false;
-						referencedRelation: 'meal_plans';
-						referencedColumns: ['id'];
-					}
-				];
 			};
 		};
 		Views: {

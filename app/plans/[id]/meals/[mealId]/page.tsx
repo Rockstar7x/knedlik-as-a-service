@@ -1,4 +1,4 @@
-import { ClockIcon, InfoIcon, UsersIcon } from 'lucide-react';
+import { ClockIcon, InfoIcon, ShoppingCartIcon, UsersIcon } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -13,6 +13,7 @@ import { getMyMealPlan } from '@/lib/data/meal-plans';
 import { getMyMeal } from '@/lib/data/meals';
 import { CATEGORY_LABELS, MEAL_TYPE_LABELS } from '@/lib/labels';
 import { formatQuantity } from '@/lib/meals';
+import { shoppingListHref } from '@/lib/validation/shopping-list';
 import { formatDay, isPlannableWeek } from '@/lib/week';
 
 import { ReplaceMeal } from './replace-meal';
@@ -87,7 +88,16 @@ async function Recipe({ params }: { params: RecipePageProps['params'] }) {
 
 			<div className="grid gap-8 md:grid-cols-[2fr_3fr]">
 				<section className="grid content-start gap-2">
-					<h2 className="text-lg font-semibold">Ingredients</h2>
+					<div className="flex flex-wrap items-center justify-between gap-2">
+						<h2 className="text-lg font-semibold">Ingredients</h2>
+						<Link
+							href={shoppingListHref(id, { kind: 'meal', mealId })}
+							className={buttonVariants({ variant: 'outline', size: 'sm' })}
+						>
+							<ShoppingCartIcon />
+							Shopping list
+						</Link>
+					</div>
 					<p className="text-sm text-muted-foreground">
 						For {meal.servings} {meal.servings === 1 ? 'serving' : 'servings'}
 					</p>
