@@ -1,5 +1,3 @@
-import { notFound } from 'next/navigation';
-
 import { DayPlan } from '@/components/day-plan';
 import { MacroBar } from '@/components/macro-bar';
 import { MealCard } from '@/components/meal-card';
@@ -61,9 +59,6 @@ const shoppingItems: ShoppingItem[] = [
 ];
 
 export default function DesignPage() {
-	// A showcase of the components for development, not a page for users.
-	if (process.env.NODE_ENV !== 'development') notFound();
-
 	return (
 		<main className="mx-auto grid w-full max-w-4xl gap-8 px-6 pb-6">
 			<h1 className="text-2xl font-semibold">Design</h1>
