@@ -204,10 +204,14 @@ const loggingFetch: typeof fetch = async (input, init) => {
 	}
 };
 
+// includeThoughts streams short summaries of Gemini 3's thinking, so a model
+// that thinks longer than STALL_MS is not mistaken for a stalled one.
 function thinkingOptions(modelId: string) {
 	return modelId.startsWith('gemini-2')
 		? { thinkingConfig: { thinkingBudget: 0 } }
-		: { thinkingConfig: { thinkingLevel: 'low' as const } };
+		: {
+				thinkingConfig: { thinkingLevel: 'low' as const, includeThoughts: true }
+			};
 }
 
 function apiCallErrorOf(error: unknown) {
