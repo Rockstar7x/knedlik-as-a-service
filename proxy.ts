@@ -13,9 +13,17 @@ import { redirectPreservingSession, updateSession } from '@/lib/supabase/proxy';
  * RLS limits every query to the user's own rows.
  */
 
+/** Metadata files that crawlers and link previews fetch without signing in. */
+const PUBLIC_METADATA_PATHS = ['/robots.txt', '/sitemap.xml'];
+
 /** Pages a signed-out visitor may open. */
 function isPublicPath(pathname: string) {
-	return pathname === '/' || pathname.startsWith('/auth/');
+	return (
+		pathname === '/' ||
+		pathname.startsWith('/auth/') ||
+		PUBLIC_METADATA_PATHS.includes(pathname) ||
+		pathname.startsWith('/opengraph-image')
+	);
 }
 
 /** Pages that make no sense once signed in. */

@@ -5,6 +5,7 @@ import { Toaster } from 'sonner';
 import { UserProvider } from '@/components/auth/user-provider';
 import { SiteHeader } from '@/components/site-header';
 import { getMyProfile } from '@/lib/data/profiles';
+import { SITE_URL } from '@/lib/site';
 
 import './globals.css';
 
@@ -28,7 +29,7 @@ export const metadata: Metadata = {
 		template: '%s | KaaS'
 	},
 	description,
-	metadataBase: new URL('https://knedlik-as-a-service.vercel.app'),
+	metadataBase: new URL(SITE_URL),
 	openGraph: {
 		title,
 		description,
