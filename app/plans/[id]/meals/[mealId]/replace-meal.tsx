@@ -1,7 +1,9 @@
 'use client';
 
+import { zodResolver } from '@hookform/resolvers/zod';
 import { Loader2Icon } from 'lucide-react';
-import { useActionState, useState } from 'react';
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
 
 import { FormField } from '@/components/form-field';
 import { FormSection } from '@/components/form-section';
@@ -9,16 +11,15 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import {
+	type CompleteMealValues,
+	completeMealSchema,
 	MAX_MEAL_NAME_LENGTH,
-	MAX_REPLACEMENT_NOTE_LENGTH
+	MAX_REPLACEMENT_NOTE_LENGTH,
+	type SuggestMealValues,
+	suggestMealSchema
 } from '@/lib/validation/meal-replacement';
 
-import {
-	completeMeal,
-	type CompleteMealFormState,
-	suggestReplacement,
-	type SuggestReplacementFormState
-} from './actions';
+import { completeMeal, suggestReplacement } from './actions';
 
 type ReplaceMealProps = {
 	planId: string;
@@ -26,9 +27,6 @@ type ReplaceMealProps = {
 };
 
 type Mode = 'suggest' | 'name';
-
-const initialSuggestState: SuggestReplacementFormState = {};
-const initialCompleteState: CompleteMealFormState = {};
 
 function SubmitRow({
 	pending,
@@ -60,70 +58,86 @@ function SubmitRow({
 }
 
 function SuggestForm({ planId, mealId }: ReplaceMealProps) {
-	const [state, formAction, pending] = useActionState(
-		suggestReplacement,
-		initialSuggestState
-	);
-	const errors = state.fieldErrors?.note;
-	const hasErrors = !!errors?.length;
+	const form = useForm<SuggestMealValues>({
+		resolver: zodResolver(suggestMealSchema),
+		defaultValues: { note: '' }
+	});
+	const { errors, isSubmitting } = form.formState;
+	const noteError = errors.note?.message;
+
+	const onSubmit = async (values: SuggestMealValues) => {
+		const result = await suggestReplacement({ planId, mealId, ...values });
+		if (result.formError) {
+			form.setError('root', { message: result.formError });
+		}
+	};
 
 	return (
-		<form action={formAction} noValidate className="grid gap-4">
-			<input type="hidden" name="planId" value={planId} />
-			<input type="hidden" name="mealId" value={mealId} />
-
+		<form
+			onSubmit={form.handleSubmit(onSubmit)}
+			noValidate
+			className="grid gap-4"
+		>
 			<div className="grid gap-2">
 				<Label htmlFor="note">What would you like to change?</Label>
 				<Textarea
 					id="note"
-					name="note"
 					placeholder="e.g. something without meat, faster to cook"
 					maxLength={MAX_REPLACEMENT_NOTE_LENGTH}
-					defaultValue={state.values?.note}
-					aria-invalid={hasErrors || undefined}
-					aria-describedby={hasErrors ? 'note-error' : undefined}
+					aria-invalid={!!noteError || undefined}
+					aria-describedby={noteError ? 'note-error' : undefined}
+					{...form.register('note')}
 				/>
-				{hasErrors && (
+				{noteError && (
 					<p id="note-error" className="text-sm text-destructive">
-						{errors.join(' ')}
+						{noteError}
 					</p>
 				)}
 			</div>
 
 			<SubmitRow
-				pending={pending}
+				pending={isSubmitting}
 				label="Suggest a replacement"
-				formError={state.formError}
+				formError={errors.root?.message}
 			/>
 		</form>
 	);
 }
 
 function CompleteForm({ planId, mealId }: ReplaceMealProps) {
-	const [state, formAction, pending] = useActionState(
-		completeMeal,
-		initialCompleteState
-	);
+	const form = useForm<CompleteMealValues>({
+		resolver: zodResolver(completeMealSchema),
+		defaultValues: { mealName: '' }
+	});
+	const { errors, isSubmitting } = form.formState;
+	const mealNameError = errors.mealName?.message;
+
+	const onSubmit = async (values: CompleteMealValues) => {
+		const result = await completeMeal({ planId, mealId, ...values });
+		if (result.formError) {
+			form.setError('root', { message: result.formError });
+		}
+	};
 
 	return (
-		<form action={formAction} noValidate className="grid gap-4">
-			<input type="hidden" name="planId" value={planId} />
-			<input type="hidden" name="mealId" value={mealId} />
-
+		<form
+			onSubmit={form.handleSubmit(onSubmit)}
+			noValidate
+			className="grid gap-4"
+		>
 			<FormField
-				name="mealName"
 				label="Name of the meal"
 				hint="We fill in the ingredients, steps and nutrition."
 				placeholder="e.g. Svíčková with dumplings"
 				maxLength={MAX_MEAL_NAME_LENGTH}
-				defaultValue={state.values?.mealName}
-				errors={state.fieldErrors?.mealName}
+				errors={mealNameError ? [mealNameError] : undefined}
+				{...form.register('mealName')}
 			/>
 
 			<SubmitRow
-				pending={pending}
+				pending={isSubmitting}
 				label="Use this meal"
-				formError={state.formError}
+				formError={errors.root?.message}
 			/>
 		</form>
 	);

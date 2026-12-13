@@ -1,8 +1,7 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
+import { updateTag } from 'next/cache';
 import { redirect, unstable_rethrow } from 'next/navigation';
-import { z } from 'zod';
 
 import {
 	AiError,
@@ -11,32 +10,22 @@ import {
 	type GeneratedMeal,
 	suggestMeal
 } from '@/lib/ai';
+import { requireUser } from '@/lib/auth/dal';
 import {
 	getMealReplacementContext,
 	type MealReplacementContext,
 	replaceMeal
 } from '@/lib/data/meals';
+import { mealPlanTag } from '@/lib/data/tags';
 import {
-	completeMealSchema,
-	suggestMealSchema
+	type CompleteMealInput,
+	completeMealInputSchema,
+	type SuggestMealInput,
+	suggestMealInputSchema
 } from '@/lib/validation/meal-replacement';
 import { isPlannableWeek } from '@/lib/week';
 
-export type CompleteMealFormState = {
-	formError?: string;
-	fieldErrors?: Partial<Record<string, string[]>>;
-	values?: { mealName: string };
-};
-
-export type SuggestReplacementFormState = {
-	formError?: string;
-	fieldErrors?: Partial<Record<string, string[]>>;
-	values?: { note: string };
-};
-
-function asString(entry: FormDataEntryValue | null) {
-	return typeof entry === 'string' ? entry : '';
-}
+export type ReplaceMealResult = { formError?: string };
 
 async function replaceMealWith(
 	planId: string,
@@ -68,45 +57,39 @@ async function replaceMealWith(
 }
 
 export async function completeMeal(
-	_prev: CompleteMealFormState,
-	formData: FormData
-): Promise<CompleteMealFormState> {
-	const planId = asString(formData.get('planId'));
-	const mealId = asString(formData.get('mealId'));
-	const values = { mealName: asString(formData.get('mealName')) };
-
-	const parsed = completeMealSchema.safeParse(values);
+	input: CompleteMealInput
+): Promise<ReplaceMealResult> {
+	const parsed = completeMealInputSchema.safeParse(input);
 	if (!parsed.success) {
-		return { fieldErrors: z.flattenError(parsed.error).fieldErrors, values };
+		return { formError: 'This meal could not be found.' };
 	}
+	const { planId, mealId, mealName } = parsed.data;
+	await requireUser(`/plans/${planId}/meals/${mealId}`);
 
 	const formError = await replaceMealWith(planId, mealId, context =>
 		completeMealByName({
 			preferences: context.preferences,
 			slot: context.slot,
-			mealName: parsed.data.mealName
+			mealName
 		})
 	);
 	if (formError) {
-		return { formError, values };
+		return { formError };
 	}
 
-	revalidatePath(`/plans/${planId}`, 'layout');
+	updateTag(mealPlanTag(planId));
 	redirect(`/plans/${planId}/meals/${mealId}`);
 }
 
 export async function suggestReplacement(
-	_prev: SuggestReplacementFormState,
-	formData: FormData
-): Promise<SuggestReplacementFormState> {
-	const planId = asString(formData.get('planId'));
-	const mealId = asString(formData.get('mealId'));
-	const values = { note: asString(formData.get('note')) };
-
-	const parsed = suggestMealSchema.safeParse(values);
+	input: SuggestMealInput
+): Promise<ReplaceMealResult> {
+	const parsed = suggestMealInputSchema.safeParse(input);
 	if (!parsed.success) {
-		return { fieldErrors: z.flattenError(parsed.error).fieldErrors, values };
+		return { formError: 'This meal could not be found.' };
 	}
+	const { planId, mealId, note } = parsed.data;
+	await requireUser(`/plans/${planId}/meals/${mealId}`);
 
 	const formError = await replaceMealWith(planId, mealId, context =>
 		suggestMeal({
@@ -114,13 +97,13 @@ export async function suggestReplacement(
 			slot: context.slot,
 			currentMealName: context.currentMealName,
 			otherMealNames: context.otherMealNames,
-			note: parsed.data.note
+			note
 		})
 	);
 	if (formError) {
-		return { formError, values };
+		return { formError };
 	}
 
-	revalidatePath(`/plans/${planId}`, 'layout');
+	updateTag(mealPlanTag(planId));
 	redirect(`/plans/${planId}/meals/${mealId}`);
 }

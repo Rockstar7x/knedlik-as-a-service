@@ -1,9 +1,11 @@
 import 'server-only';
+import { cacheLife, cacheTag } from 'next/cache';
 import { cache } from 'react';
 
 import { type GeneratedPlan, normalizeIngredientName } from '@/lib/ai';
 import { requireUser } from '@/lib/auth/dal';
 import { MEAL_COLUMNS, toMeal } from '@/lib/data/meals';
+import { mealPlanTag } from '@/lib/data/tags';
 import { type Meal } from '@/lib/meals';
 import { createClient } from '@/lib/supabase/server';
 import { isId } from '@/lib/validation/ids';
@@ -59,6 +61,10 @@ export async function getMyMealPlans(
  */
 export const getMyMealPlan = cache(
 	async (planId: string): Promise<MealPlanDTO | null> => {
+		'use cache: private';
+		cacheTag(mealPlanTag(planId));
+		cacheLife({ stale: 30 });
+
 		const user = await requireUser(`/plans/${planId}`);
 		if (!isId(planId)) return null;
 
