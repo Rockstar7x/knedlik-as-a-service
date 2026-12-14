@@ -1,41 +1,24 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { z } from 'zod';
 
 import { publicEnv } from '@/lib/env';
 import { createClient } from '@/lib/supabase/server';
-import { loginSchema, signUpSchema } from '@/lib/validation/auth';
+import {
+	type LoginInput,
+	loginInputSchema,
+	type SignUpValues,
+	signUpSchema
+} from '@/lib/validation/auth';
 
-export type AuthFormState = {
-	/** Error not tied to one field, e.g. "Invalid login credentials". */
-	formError?: string;
-	/** Validation messages per form field. */
-	fieldErrors?: Partial<Record<string, string[]>>;
-	/** Submitted values to refill the form with (never the password). */
-	values?: { name?: string; email?: string };
-};
+export type AuthResult = { formError?: string };
 
-function submittedValues(formData: FormData) {
-	const name = formData.get('name');
-	const email = formData.get('email');
-	return {
-		name: typeof name === 'string' ? name : undefined,
-		email: typeof email === 'string' ? email : undefined
-	};
-}
+const INVALID_INPUT = 'Check the form and try again.';
 
-export async function signUp(
-	_prev: AuthFormState,
-	formData: FormData
-): Promise<AuthFormState> {
-	const values = submittedValues(formData);
-	const parsed = signUpSchema.safeParse(Object.fromEntries(formData));
+export async function signUp(input: SignUpValues): Promise<AuthResult> {
+	const parsed = signUpSchema.safeParse(input);
 	if (!parsed.success) {
-		return {
-			fieldErrors: z.flattenError(parsed.error).fieldErrors,
-			values
-		};
+		return { formError: INVALID_INPUT };
 	}
 	const { name, email, password } = parsed.data;
 
@@ -49,13 +32,12 @@ export async function signUp(
 			// Configured URL rather than the request's Origin header, so the link
 			// always points at our own site. Must be allowed in Supabase Auth's
 			// redirect URL list.
-			// New users go straight to onboarding after confirming their email.
 			emailRedirectTo: `${publicEnv().NEXT_PUBLIC_SITE_URL}/auth/confirm?next=/onboarding`
 		}
 	});
 
 	if (error) {
-		return { formError: error.message, values };
+		return { formError: error.message };
 	}
 
 	// If "Confirm email" is disabled in Supabase, the user is signed in already.
@@ -65,25 +47,18 @@ export async function signUp(
 	redirect('/auth/sign-up-success');
 }
 
-export async function signIn(
-	_prev: AuthFormState,
-	formData: FormData
-): Promise<AuthFormState> {
-	const values = submittedValues(formData);
-	const parsed = loginSchema.safeParse(Object.fromEntries(formData));
+export async function signIn(input: LoginInput): Promise<AuthResult> {
+	const parsed = loginInputSchema.safeParse(input);
 	if (!parsed.success) {
-		return {
-			fieldErrors: z.flattenError(parsed.error).fieldErrors,
-			values
-		};
+		return { formError: INVALID_INPUT };
 	}
-
 	const { email, password, next } = parsed.data;
+
 	const supabase = await createClient();
 	const { error } = await supabase.auth.signInWithPassword({ email, password });
 
 	if (error) {
-		return { formError: error.message, values };
+		return { formError: error.message };
 	}
 	// `next` is validated by safeRedirectPath, so this cannot leave the site.
 	redirect(next);
