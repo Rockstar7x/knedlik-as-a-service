@@ -1,20 +1,20 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
+import { updateTag } from 'next/cache';
 import { redirect, unstable_rethrow } from 'next/navigation';
 
+import { requireUser } from '@/lib/auth/dal';
 import { deleteMyMealPlan } from '@/lib/data/meal-plans';
+import { mealPlanTag } from '@/lib/data/tags';
+import { isId } from '@/lib/validation/ids';
 
-export type DeletePlanState = { formError?: string };
+export type DeletePlanResult = { formError?: string };
 
-export async function deletePlan(
-	_prev: DeletePlanState,
-	formData: FormData
-): Promise<DeletePlanState> {
-	const planId = formData.get('planId');
-	if (typeof planId !== 'string') {
+export async function deletePlan(planId: string): Promise<DeletePlanResult> {
+	if (!isId(planId)) {
 		return { formError: 'This meal plan could not be found.' };
 	}
+	await requireUser(`/plans/${planId}`);
 
 	let deleted: boolean;
 	try {
@@ -28,6 +28,6 @@ export async function deletePlan(
 		return { formError: 'This meal plan could not be found.' };
 	}
 
-	revalidatePath('/plans', 'layout');
+	updateTag(mealPlanTag(planId));
 	redirect('/plans');
 }

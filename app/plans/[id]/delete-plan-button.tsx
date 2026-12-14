@@ -1,7 +1,7 @@
 'use client';
 
 import { Loader2Icon, Trash2Icon } from 'lucide-react';
-import { useActionState } from 'react';
+import { useForm } from 'react-hook-form';
 
 import {
 	AlertDialog,
@@ -16,12 +16,18 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 
-import { deletePlan, type DeletePlanState } from './actions';
-
-const initialState: DeletePlanState = {};
+import { deletePlan } from './actions';
 
 export function DeletePlanButton({ planId }: { planId: string }) {
-	const [state, formAction, pending] = useActionState(deletePlan, initialState);
+	const form = useForm();
+	const { errors, isSubmitting: pending } = form.formState;
+
+	const onSubmit = async () => {
+		const result = await deletePlan(planId);
+		if (result.formError) {
+			form.setError('root', { message: result.formError });
+		}
+	};
 
 	return (
 		<AlertDialog>
@@ -38,13 +44,12 @@ export function DeletePlanButton({ planId }: { planId: string }) {
 						one.
 					</AlertDialogDescription>
 				</AlertDialogHeader>
-				{state.formError && !pending && (
+				{errors.root?.message && !pending && (
 					<p role="alert" className="text-sm text-destructive">
-						{state.formError}
+						{errors.root.message}
 					</p>
 				)}
-				<form action={formAction}>
-					<input type="hidden" name="planId" value={planId} />
+				<form onSubmit={form.handleSubmit(onSubmit)}>
 					<AlertDialogFooter>
 						<AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
 						<AlertDialogAction

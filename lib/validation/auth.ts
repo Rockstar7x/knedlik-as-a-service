@@ -1,7 +1,5 @@
 import { z } from 'zod';
 
-// Shared between server actions and (optionally) client-side forms.
-
 export const safeRedirectPath = z
 	.string()
 	.regex(/^\/(?![/\\])/)
@@ -62,14 +60,16 @@ export const changePasswordSchema = z
 
 export const loginSchema = z.object({
 	email,
-	next: safeRedirectPath,
 	password: z
 		.string({ error: 'Password is required.' })
 		.min(1, 'Password is required.')
 });
 
-export type SignUpInput = z.infer<typeof signUpSchema>;
-export type LoginInput = z.infer<typeof loginSchema>;
+export const loginInputSchema = loginSchema.extend({ next: safeRedirectPath });
+
+export type SignUpValues = z.infer<typeof signUpSchema>;
+export type LoginValues = z.infer<typeof loginSchema>;
+export type LoginInput = z.input<typeof loginInputSchema>;
 
 /** Query string of the link in the confirmation e-mail (/auth/confirm). */
 export const confirmParamsSchema = z.object({

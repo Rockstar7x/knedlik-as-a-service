@@ -1,10 +1,11 @@
 'use client';
 
+import { zodResolver } from '@hookform/resolvers/zod';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useActionState } from 'react';
+import { useForm } from 'react-hook-form';
 
-import { signIn, type AuthFormState } from '@/app/auth/actions';
+import { signIn } from '@/app/auth/actions';
 import { FormField } from '@/components/form-field';
 import { Button } from '@/components/ui/button';
 import {
@@ -14,14 +15,26 @@ import {
 	CardHeader,
 	CardTitle
 } from '@/components/ui/card';
-
-const initialState: AuthFormState = {};
+import { loginSchema, type LoginValues } from '@/lib/validation/auth';
 
 export function LoginForm() {
-	const [state, formAction, pending] = useActionState(signIn, initialState);
 	// Where proxy.ts / requireUser() wanted to send the user. The server
 	// validates it, so a tampered value only falls back to "/".
 	const next = useSearchParams().get('next') ?? '/';
+
+	const form = useForm<LoginValues>({
+		resolver: zodResolver(loginSchema),
+		defaultValues: { email: '', password: '' }
+	});
+	const { errors, isSubmitting } = form.formState;
+	const fieldErrors = (message?: string) => (message ? [message] : undefined);
+
+	const onSubmit = async (values: LoginValues) => {
+		const result = await signIn({ ...values, next });
+		if (result.formError) {
+			form.setError('root', { message: result.formError });
+		}
+	};
 
 	return (
 		<Card className="w-full max-w-sm">
@@ -30,31 +43,32 @@ export function LoginForm() {
 				<CardDescription>Enter your email and password.</CardDescription>
 			</CardHeader>
 			<CardContent>
-				{/* noValidate: validation messages come from the zod schema on the server. */}
-				<form action={formAction} noValidate className="flex flex-col gap-4">
-					<input type="hidden" name="next" value={next} />
+				<form
+					onSubmit={form.handleSubmit(onSubmit)}
+					noValidate
+					className="flex flex-col gap-4"
+				>
 					<FormField
-						name="email"
 						label="Email"
 						type="email"
 						autoComplete="email"
-						defaultValue={state.values?.email}
-						errors={state.fieldErrors?.email}
+						errors={fieldErrors(errors.email?.message)}
+						{...form.register('email')}
 					/>
 					<FormField
-						name="password"
 						label="Password"
 						type="password"
 						autoComplete="current-password"
-						errors={state.fieldErrors?.password}
+						errors={fieldErrors(errors.password?.message)}
+						{...form.register('password')}
 					/>
-					{state.formError && (
+					{errors.root?.message && (
 						<p role="alert" className="text-sm text-destructive">
-							{state.formError}
+							{errors.root.message}
 						</p>
 					)}
-					<Button type="submit" disabled={pending}>
-						{pending ? 'Logging in…' : 'Log in'}
+					<Button type="submit" disabled={isSubmitting}>
+						{isSubmitting ? 'Logging in…' : 'Log in'}
 					</Button>
 					<p className="text-center text-sm">
 						Don&apos;t have an account?{' '}

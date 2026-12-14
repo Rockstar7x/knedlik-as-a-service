@@ -1,9 +1,10 @@
 'use client';
 
+import { zodResolver } from '@hookform/resolvers/zod';
 import Link from 'next/link';
-import { useActionState } from 'react';
+import { useForm } from 'react-hook-form';
 
-import { signUp, type AuthFormState } from '@/app/auth/actions';
+import { signUp } from '@/app/auth/actions';
 import { FormField } from '@/components/form-field';
 import { Button } from '@/components/ui/button';
 import {
@@ -13,11 +14,22 @@ import {
 	CardHeader,
 	CardTitle
 } from '@/components/ui/card';
-
-const initialState: AuthFormState = {};
+import { signUpSchema, type SignUpValues } from '@/lib/validation/auth';
 
 export function SignUpForm() {
-	const [state, formAction, pending] = useActionState(signUp, initialState);
+	const form = useForm<SignUpValues>({
+		resolver: zodResolver(signUpSchema),
+		defaultValues: { name: '', email: '', password: '', repeatPassword: '' }
+	});
+	const { errors, isSubmitting } = form.formState;
+	const fieldErrors = (message?: string) => (message ? [message] : undefined);
+
+	const onSubmit = async (values: SignUpValues) => {
+		const result = await signUp(values);
+		if (result.formError) {
+			form.setError('root', { message: result.formError });
+		}
+	};
 
 	return (
 		<Card className="w-full max-w-sm">
@@ -26,44 +38,45 @@ export function SignUpForm() {
 				<CardDescription>Create a new account.</CardDescription>
 			</CardHeader>
 			<CardContent>
-				{/* noValidate: validation messages come from the zod schema on the server. */}
-				<form action={formAction} noValidate className="flex flex-col gap-4">
+				<form
+					onSubmit={form.handleSubmit(onSubmit)}
+					noValidate
+					className="flex flex-col gap-4"
+				>
 					<FormField
-						name="name"
 						label="Name"
 						autoComplete="name"
-						defaultValue={state.values?.name}
-						errors={state.fieldErrors?.name}
+						errors={fieldErrors(errors.name?.message)}
+						{...form.register('name')}
 					/>
 					<FormField
-						name="email"
 						label="Email"
 						type="email"
 						autoComplete="email"
-						defaultValue={state.values?.email}
-						errors={state.fieldErrors?.email}
+						errors={fieldErrors(errors.email?.message)}
+						{...form.register('email')}
 					/>
 					<FormField
-						name="password"
 						label="Password"
 						type="password"
 						autoComplete="new-password"
-						errors={state.fieldErrors?.password}
+						errors={fieldErrors(errors.password?.message)}
+						{...form.register('password')}
 					/>
 					<FormField
-						name="repeatPassword"
 						label="Repeat password"
 						type="password"
 						autoComplete="new-password"
-						errors={state.fieldErrors?.repeatPassword}
+						errors={fieldErrors(errors.repeatPassword?.message)}
+						{...form.register('repeatPassword')}
 					/>
-					{state.formError && (
+					{errors.root?.message && (
 						<p role="alert" className="text-sm text-destructive">
-							{state.formError}
+							{errors.root.message}
 						</p>
 					)}
-					<Button type="submit" disabled={pending}>
-						{pending ? 'Creating account…' : 'Sign up'}
+					<Button type="submit" disabled={isSubmitting}>
+						{isSubmitting ? 'Creating account…' : 'Sign up'}
 					</Button>
 					<p className="text-center text-sm">
 						Already have an account?{' '}
