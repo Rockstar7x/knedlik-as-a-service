@@ -1,38 +1,38 @@
 'use server';
 
-import { redirect, unstable_rethrow } from 'next/navigation';
-
+import { type ActionResult } from '@/lib/action-result';
 import { AiError, aiErrorMessage, generateMealPlan } from '@/lib/ai';
-import { requireUser } from '@/lib/auth/dal';
+import { getCurrentUser, SIGNED_OUT_ERROR } from '@/lib/auth/dal';
 import { createMealPlan, PlanExistsError } from '@/lib/data/meal-plans';
 import { getMyPreferences } from '@/lib/data/preferences';
 import { type NewPlanValues, newPlanSchema } from '@/lib/validation/plan';
 import { getPlanDates, isPlannableWeek } from '@/lib/week';
 
-export type GeneratePlanResult = { formError?: string };
-
 export async function generatePlan(
 	input: NewPlanValues
-): Promise<GeneratePlanResult> {
+): Promise<ActionResult<{ planId: string }>> {
+	if (!(await getCurrentUser())) {
+		return { error: SIGNED_OUT_ERROR };
+	}
+
 	const parsed = newPlanSchema.safeParse(input);
 	if (!parsed.success) {
-		return { formError: 'Check the plan settings and try again.' };
+		return { error: 'Check the plan settings and try again.' };
 	}
 
 	const { week, note, mealTypes, categories, appliances, servings } =
 		parsed.data;
 	const today = new Date();
-	await requireUser(`/plans/new?week=${week}`);
 
 	if (!isPlannableWeek(week, today)) {
 		return {
-			formError: 'Plans can only be created for this week and the next one.'
+			error: 'Plans can only be created for this week and the next one.'
 		};
 	}
 
 	const profilePreferences = await getMyPreferences(`/plans/new?week=${week}`);
 	if (!profilePreferences) {
-		redirect('/onboarding');
+		return { error: 'Set up your preferences first.' };
 	}
 
 	const preferences = {
@@ -52,17 +52,15 @@ export async function generatePlan(
 		});
 		planId = await createMealPlan({ weekStart: week, note, preferences, plan });
 	} catch (error) {
-		unstable_rethrow(error);
 		if (error instanceof AiError) {
-			return { formError: aiErrorMessage(error.code) };
+			return { error: aiErrorMessage(error.code) };
 		}
 		if (error instanceof PlanExistsError) {
-			return { formError: 'A plan for this week already exists.' };
+			return { error: 'A plan for this week already exists.' };
 		}
 		console.error('Error generating meal plan:', error);
-		return { formError: 'Could not create the plan. Please try again.' };
+		return { error: 'Could not create the plan. Please try again.' };
 	}
 
-	// ?created=1 makes the plan page confirm the new plan with a toast.
-	redirect(`/plans/${planId}?created=1`);
+	return { planId };
 }

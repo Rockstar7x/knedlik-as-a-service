@@ -1,9 +1,7 @@
 import type { PreferencesDTO } from '@/lib/data/preferences';
+import type { PreferencesValues } from '@/lib/validation/preferences';
 
-import type { PreferencesFormValues } from './actions';
-
-/** Starting values for someone who has not saved preferences yet. */
-export const FIRST_TIME_DEFAULTS: PreferencesFormValues = {
+export const FIRST_TIME_DEFAULTS: PreferencesValues = {
 	mealTypes: ['LUNCH', 'DINNER'],
 	categories: [],
 	appliances: ['STOVE'],
@@ -17,10 +15,7 @@ export const FIRST_TIME_DEFAULTS: PreferencesFormValues = {
 	weeklyBudgetCzk: ''
 };
 
-/** Saved preferences -> values the form inputs understand. */
-export function toFormValues(
-	preferences: PreferencesDTO
-): PreferencesFormValues {
+export function toFormValues(preferences: PreferencesDTO): PreferencesValues {
 	const text = (value: number | null) => (value === null ? '' : String(value));
 	return {
 		...preferences,

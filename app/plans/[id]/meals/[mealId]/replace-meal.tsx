@@ -1,20 +1,24 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useMutation } from '@tanstack/react-query';
 import { Loader2Icon } from 'lucide-react';
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { FormProvider, useForm } from 'react-hook-form';
+import { toast } from 'sonner';
 
 import { FormField } from '@/components/form-field';
 import { FormSection } from '@/components/form-section';
+import { FormTextarea } from '@/components/form-textarea';
 import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
+import { unwrap } from '@/lib/action-result';
 import {
+	type CompleteMealInput,
 	type CompleteMealValues,
 	completeMealSchema,
 	MAX_MEAL_NAME_LENGTH,
 	MAX_REPLACEMENT_NOTE_LENGTH,
+	type SuggestMealInput,
 	type SuggestMealValues,
 	suggestMealSchema
 } from '@/lib/validation/meal-replacement';
@@ -28,15 +32,19 @@ type ReplaceMealProps = {
 
 type Mode = 'suggest' | 'name';
 
-function SubmitRow({
-	pending,
-	label,
-	formError
-}: {
-	pending: boolean;
-	label: string;
-	formError?: string;
-}) {
+const useSuggestReplacementMutation = () =>
+	useMutation({
+		mutationFn: async (input: SuggestMealInput) =>
+			unwrap(await suggestReplacement(input))
+	});
+
+const useCompleteMealMutation = () =>
+	useMutation({
+		mutationFn: async (input: CompleteMealInput) =>
+			unwrap(await completeMeal(input))
+	});
+
+function SubmitRow({ pending, label }: { pending: boolean; label: string }) {
 	return (
 		<div className="flex flex-wrap items-center gap-4">
 			<Button type="submit" disabled={pending}>
@@ -48,11 +56,6 @@ function SubmitRow({
 					This can take a while. Please keep this page open.
 				</output>
 			)}
-			{formError && !pending && (
-				<p role="alert" className="text-sm text-destructive">
-					{formError}
-				</p>
-			)}
 		</div>
 	);
 }
@@ -62,45 +65,37 @@ function SuggestForm({ planId, mealId }: ReplaceMealProps) {
 		resolver: zodResolver(suggestMealSchema),
 		defaultValues: { note: '' }
 	});
-	const { errors, isSubmitting } = form.formState;
-	const noteError = errors.note?.message;
+	const mutation = useSuggestReplacementMutation();
 
-	const onSubmit = async (values: SuggestMealValues) => {
-		const result = await suggestReplacement({ planId, mealId, ...values });
-		if (result.formError) {
-			form.setError('root', { message: result.formError });
-		}
-	};
+	const onSubmit = (values: SuggestMealValues) =>
+		mutation.mutate(
+			{ planId, mealId, ...values },
+			{
+				onSuccess: () => {
+					form.reset();
+					toast.success('Meal replaced.');
+				},
+				onError: error => toast.error(error.message)
+			}
+		);
 
 	return (
-		<form
-			onSubmit={form.handleSubmit(onSubmit)}
-			noValidate
-			className="grid gap-4"
-		>
-			<div className="grid gap-2">
-				<Label htmlFor="note">What would you like to change?</Label>
-				<Textarea
-					id="note"
+		<FormProvider {...form}>
+			<form
+				onSubmit={form.handleSubmit(onSubmit)}
+				noValidate
+				className="grid gap-4"
+			>
+				<FormTextarea
+					name="note"
+					label="What would you like to change?"
 					placeholder="e.g. something without meat, faster to cook"
 					maxLength={MAX_REPLACEMENT_NOTE_LENGTH}
-					aria-invalid={!!noteError || undefined}
-					aria-describedby={noteError ? 'note-error' : undefined}
-					{...form.register('note')}
 				/>
-				{noteError && (
-					<p id="note-error" className="text-sm text-destructive">
-						{noteError}
-					</p>
-				)}
-			</div>
 
-			<SubmitRow
-				pending={isSubmitting}
-				label="Suggest a replacement"
-				formError={errors.root?.message}
-			/>
-		</form>
+				<SubmitRow pending={mutation.isPending} label="Suggest a replacement" />
+			</form>
+		</FormProvider>
 	);
 }
 
@@ -109,37 +104,38 @@ function CompleteForm({ planId, mealId }: ReplaceMealProps) {
 		resolver: zodResolver(completeMealSchema),
 		defaultValues: { mealName: '' }
 	});
-	const { errors, isSubmitting } = form.formState;
-	const mealNameError = errors.mealName?.message;
+	const mutation = useCompleteMealMutation();
 
-	const onSubmit = async (values: CompleteMealValues) => {
-		const result = await completeMeal({ planId, mealId, ...values });
-		if (result.formError) {
-			form.setError('root', { message: result.formError });
-		}
-	};
+	const onSubmit = (values: CompleteMealValues) =>
+		mutation.mutate(
+			{ planId, mealId, ...values },
+			{
+				onSuccess: () => {
+					form.reset();
+					toast.success('Meal replaced.');
+				},
+				onError: error => toast.error(error.message)
+			}
+		);
 
 	return (
-		<form
-			onSubmit={form.handleSubmit(onSubmit)}
-			noValidate
-			className="grid gap-4"
-		>
-			<FormField
-				label="Name of the meal"
-				hint="We fill in the ingredients, steps and nutrition."
-				placeholder="e.g. Svíčková with dumplings"
-				maxLength={MAX_MEAL_NAME_LENGTH}
-				errors={mealNameError ? [mealNameError] : undefined}
-				{...form.register('mealName')}
-			/>
+		<FormProvider {...form}>
+			<form
+				onSubmit={form.handleSubmit(onSubmit)}
+				noValidate
+				className="grid gap-4"
+			>
+				<FormField
+					name="mealName"
+					label="Name of the meal"
+					hint="We fill in the ingredients, steps and nutrition."
+					placeholder="e.g. Svíčková with dumplings"
+					maxLength={MAX_MEAL_NAME_LENGTH}
+				/>
 
-			<SubmitRow
-				pending={isSubmitting}
-				label="Use this meal"
-				formError={errors.root?.message}
-			/>
-		</form>
+				<SubmitRow pending={mutation.isPending} label="Use this meal" />
+			</form>
+		</FormProvider>
 	);
 }
 

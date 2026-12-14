@@ -1,14 +1,22 @@
 'use client';
 
-import { useActionState } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { useMutation } from '@tanstack/react-query';
+import { FormProvider, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 
-import { updateName, type ProfileFormState } from '@/app/profile/actions';
+import { updateName } from '@/app/profile/actions';
 import { FormField } from '@/components/form-field';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { unwrap } from '@/lib/action-result';
+import { updateNameSchema, type UpdateNameValues } from '@/lib/validation/auth';
 
-const initialState: ProfileFormState = {};
+const useUpdateNameMutation = () =>
+	useMutation({
+		mutationFn: async (values: UpdateNameValues) =>
+			unwrap(await updateName(values))
+	});
 
 export function AccountForm({
 	name,
@@ -17,46 +25,42 @@ export function AccountForm({
 	name: string | null;
 	email: string;
 }) {
-	const [state, formAction, pending] = useActionState(
-		async (prev: ProfileFormState, formData: FormData) => {
-			const next = await updateName(prev, formData);
-			if (next.saved) toast.success('Name saved.');
-			return next;
-		},
-		initialState
-	);
+	const form = useForm<UpdateNameValues>({
+		resolver: zodResolver(updateNameSchema),
+		defaultValues: { name: name ?? '' }
+	});
+	const mutation = useUpdateNameMutation();
+
+	const onSubmit = (values: UpdateNameValues) =>
+		mutation.mutate(values, {
+			onSuccess: () => {
+				form.reset(values);
+				toast.success('Name saved.');
+			},
+			onError: error => toast.error(error.message)
+		});
 
 	return (
 		<Card>
-			<CardContent>
-				<form action={formAction} noValidate className="grid gap-4">
-					<FormField
-						name="name"
-						label="Name"
-						autoComplete="name"
-						// After a failed save, show what the user typed.
-						defaultValue={state.name ?? name ?? ''}
-						errors={state.fieldErrors?.name}
-					/>
-					<FormField
-						name="email"
-						label="Email"
-						type="email"
-						value={email}
-						readOnly
-						hint="Your email address cannot be changed."
-					/>
-					<div className="flex gap-3">
-						<Button type="submit" disabled={pending}>
-							{pending ? 'Saving…' : 'Save name'}
-						</Button>
-					</div>
-					{state.formError && (
-						<p role="alert" className="text-sm text-destructive">
-							{state.formError}
-						</p>
-					)}
-				</form>
+			<CardContent className="grid gap-4">
+				<div className="grid gap-1">
+					<p className="text-sm font-medium">Email: </p>
+					<p>{email}</p>
+				</div>
+				<FormProvider {...form}>
+					<form
+						onSubmit={form.handleSubmit(onSubmit)}
+						noValidate
+						className="grid gap-4"
+					>
+						<FormField name="name" label="Name" autoComplete="name" />
+						<div className="flex gap-3">
+							<Button type="submit" disabled={mutation.isPending}>
+								{mutation.isPending ? 'Saving…' : 'Save name'}
+							</Button>
+						</div>
+					</form>
+				</FormProvider>
 			</CardContent>
 		</Card>
 	);

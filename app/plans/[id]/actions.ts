@@ -1,33 +1,34 @@
 'use server';
 
 import { updateTag } from 'next/cache';
-import { redirect, unstable_rethrow } from 'next/navigation';
 
-import { requireUser } from '@/lib/auth/dal';
+import { type ActionResult } from '@/lib/action-result';
+import { getCurrentUser, SIGNED_OUT_ERROR } from '@/lib/auth/dal';
 import { deleteMyMealPlan } from '@/lib/data/meal-plans';
 import { mealPlanTag } from '@/lib/data/tags';
 import { isId } from '@/lib/validation/ids';
 
-export type DeletePlanResult = { formError?: string };
+const NOT_FOUND = 'This meal plan could not be found.';
 
-export async function deletePlan(planId: string): Promise<DeletePlanResult> {
-	if (!isId(planId)) {
-		return { formError: 'This meal plan could not be found.' };
+export async function deletePlan(planId: string): Promise<ActionResult> {
+	if (!(await getCurrentUser())) {
+		return { error: SIGNED_OUT_ERROR };
 	}
-	await requireUser(`/plans/${planId}`);
+	if (!isId(planId)) {
+		return { error: NOT_FOUND };
+	}
 
 	let deleted: boolean;
 	try {
 		deleted = await deleteMyMealPlan(planId);
 	} catch (error) {
-		unstable_rethrow(error);
 		console.error('Error deleting meal plan:', error);
-		return { formError: 'Could not delete the meal plan. Please try again.' };
+		return { error: 'Could not delete the meal plan. Please try again.' };
 	}
 	if (!deleted) {
-		return { formError: 'This meal plan could not be found.' };
+		return { error: NOT_FOUND };
 	}
 
 	updateTag(mealPlanTag(planId));
-	redirect('/plans');
+	return {};
 }

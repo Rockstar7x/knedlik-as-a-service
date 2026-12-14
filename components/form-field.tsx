@@ -1,4 +1,5 @@
 import type { ComponentProps } from 'react';
+import { useFormContext } from 'react-hook-form';
 
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -6,25 +7,26 @@ import { Label } from '@/components/ui/label';
 type FormFieldProps = ComponentProps<typeof Input> & {
 	name: string;
 	label: string;
-	/** Short help text shown under the label. */
 	hint?: string;
-	errors?: string[];
 };
 
-/** Label + input + validation messages, wired up for screen readers. */
 export function FormField({
 	name,
 	label,
 	hint,
-	errors,
 	...inputProps
 }: FormFieldProps) {
+	const {
+		register,
+		formState: { errors }
+	} = useFormContext();
+	const message = errors[name]?.message;
+	const error = typeof message === 'string' ? message : undefined;
+
 	const hintId = `${name}-hint`;
 	const errorId = `${name}-error`;
-	const hasErrors = !!errors?.length;
 	const describedBy =
-		[hint && hintId, hasErrors && errorId].filter(Boolean).join(' ') ||
-		undefined;
+		[hint && hintId, error && errorId].filter(Boolean).join(' ') || undefined;
 
 	return (
 		<div className="grid gap-2">
@@ -36,14 +38,14 @@ export function FormField({
 			)}
 			<Input
 				id={name}
-				name={name}
-				aria-invalid={hasErrors || undefined}
+				aria-invalid={!!error || undefined}
 				aria-describedby={describedBy}
 				{...inputProps}
+				{...register(name)}
 			/>
-			{hasErrors && (
+			{error && (
 				<p id={errorId} className="text-sm text-destructive">
-					{errors.join(' ')}
+					{error}
 				</p>
 			)}
 		</div>
