@@ -24,14 +24,4 @@ export const newPlanSchema = preferencesSchema
 	});
 
 export type NewPlanInput = z.infer<typeof newPlanSchema>;
-
-export function newPlanFromFormData(formData: FormData) {
-	return {
-		mealTypes: formData.getAll('mealTypes'),
-		categories: formData.getAll('categories'),
-		appliances: formData.getAll('appliances'),
-		servings: formData.get('servings'),
-		week: formData.get('week'),
-		note: formData.get('note') ?? ''
-	};
-}
+export type NewPlanValues = z.input<typeof newPlanSchema>;

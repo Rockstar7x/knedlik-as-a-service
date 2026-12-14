@@ -1,56 +1,32 @@
 'use server';
 
 import { redirect, unstable_rethrow } from 'next/navigation';
-import { z } from 'zod';
 
 import { AiError, aiErrorMessage, generateMealPlan } from '@/lib/ai';
+import { requireUser } from '@/lib/auth/dal';
 import { createMealPlan, PlanExistsError } from '@/lib/data/meal-plans';
 import { getMyPreferences } from '@/lib/data/preferences';
-import { newPlanFromFormData, newPlanSchema } from '@/lib/validation/plan';
+import { type NewPlanValues, newPlanSchema } from '@/lib/validation/plan';
 import { getPlanDates, isPlannableWeek } from '@/lib/week';
 
-import { type NewPlanFormValues } from './new-plan-form';
-
-export type NewPlanFormState = {
-	formError?: string;
-	fieldErrors?: Partial<Record<string, string[]>>;
-	values?: NewPlanFormValues & { note: string };
-};
-
-function asStrings(entries: FormDataEntryValue[]) {
-	return entries.filter((entry): entry is string => typeof entry === 'string');
-}
-
-function asString(entry: FormDataEntryValue | null) {
-	return typeof entry === 'string' ? entry : '';
-}
+export type GeneratePlanResult = { formError?: string };
 
 export async function generatePlan(
-	_prev: NewPlanFormState,
-	formData: FormData
-): Promise<NewPlanFormState> {
-	const raw = newPlanFromFormData(formData);
-	const values = {
-		mealTypes: asStrings(raw.mealTypes),
-		categories: asStrings(raw.categories),
-		appliances: asStrings(raw.appliances),
-		servings: asString(raw.servings),
-		note: asString(raw.note)
-	};
-
-	const parsed = newPlanSchema.safeParse(raw);
+	input: NewPlanValues
+): Promise<GeneratePlanResult> {
+	const parsed = newPlanSchema.safeParse(input);
 	if (!parsed.success) {
-		return { fieldErrors: z.flattenError(parsed.error).fieldErrors, values };
+		return { formError: 'Check the plan settings and try again.' };
 	}
 
 	const { week, note, mealTypes, categories, appliances, servings } =
 		parsed.data;
 	const today = new Date();
+	await requireUser(`/plans/new?week=${week}`);
 
 	if (!isPlannableWeek(week, today)) {
 		return {
-			formError: 'Plans can only be created for this week and the next one.',
-			values
+			formError: 'Plans can only be created for this week and the next one.'
 		};
 	}
 
@@ -78,16 +54,13 @@ export async function generatePlan(
 	} catch (error) {
 		unstable_rethrow(error);
 		if (error instanceof AiError) {
-			return { formError: aiErrorMessage(error.code), values };
+			return { formError: aiErrorMessage(error.code) };
 		}
 		if (error instanceof PlanExistsError) {
-			return { formError: 'A plan for this week already exists.', values };
+			return { formError: 'A plan for this week already exists.' };
 		}
 		console.error('Error generating meal plan:', error);
-		return {
-			formError: 'Could not create the plan. Please try again.',
-			values
-		};
+		return { formError: 'Could not create the plan. Please try again.' };
 	}
 
 	// ?created=1 makes the plan page confirm the new plan with a toast.

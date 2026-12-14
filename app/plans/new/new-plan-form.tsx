@@ -1,7 +1,8 @@
 'use client';
 
+import { zodResolver } from '@hookform/resolvers/zod';
 import { Loader2Icon } from 'lucide-react';
-import { useActionState } from 'react';
+import { useForm } from 'react-hook-form';
 
 import { ChoiceGroup } from '@/components/choice-group';
 import { FormField } from '@/components/form-field';
@@ -14,77 +15,92 @@ import {
 	CATEGORY_LABELS,
 	MEAL_TYPE_LABELS
 } from '@/lib/labels';
-import { MAX_NOTE_LENGTH } from '@/lib/validation/plan';
+import {
+	MAX_NOTE_LENGTH,
+	type NewPlanInput,
+	newPlanSchema,
+	type NewPlanValues
+} from '@/lib/validation/plan';
 import { MAX_CATEGORIES, MAX_SERVINGS } from '@/lib/validation/preferences';
 
-import { generatePlan, type NewPlanFormState } from './actions';
+import { generatePlan } from './actions';
 
-export type NewPlanFormValues = {
-	mealTypes: string[];
-	categories: string[];
-	appliances: string[];
-	servings: string;
-};
-
-const initialState: NewPlanFormState = {};
+type NewPlanDefaults = Pick<
+	NewPlanValues,
+	'mealTypes' | 'categories' | 'appliances' | 'servings'
+>;
 
 export function NewPlanForm({
 	week,
 	defaults
 }: {
 	week: string;
-	defaults: NewPlanFormValues;
+	defaults: NewPlanDefaults;
 }) {
-	const [state, formAction, pending] = useActionState(
-		generatePlan,
-		initialState
-	);
-	const values = state.values ?? defaults;
-	return (
-		<form noValidate className="grid gap-6" action={formAction}>
-			<input type="hidden" name="week" value={week} />
+	const form = useForm<NewPlanValues, unknown, NewPlanInput>({
+		resolver: zodResolver(newPlanSchema),
+		defaultValues: { ...defaults, week, note: '' }
+	});
+	const { errors, isSubmitting } = form.formState;
 
+	const onSubmit = async (values: NewPlanInput) => {
+		const result = await generatePlan({ ...values, note: values.note ?? '' });
+		if (result.formError) {
+			form.setError('root', { message: result.formError });
+		}
+	};
+
+	return (
+		<form
+			noValidate
+			className="grid gap-6"
+			onSubmit={form.handleSubmit(onSubmit)}
+		>
 			<FormSection
 				title="Plan settings"
 				description="Prefilled from your profile. Changes apply only to this plan."
 			>
 				<ChoiceGroup
-					name="mealTypes"
 					legend="Meals of the day"
 					hint="At least one."
 					options={MEAL_TYPE_LABELS}
-					checked={values.mealTypes}
-					errors={state.fieldErrors?.mealTypes}
+					errors={
+						errors.mealTypes?.message ? [errors.mealTypes.message] : undefined
+					}
+					{...form.register('mealTypes')}
 				/>
 
 				<ChoiceGroup
-					name="categories"
 					legend="Preferred categories"
 					hint={`Optional, at most ${MAX_CATEGORIES}.`}
 					options={CATEGORY_LABELS}
-					checked={values.categories}
-					errors={state.fieldErrors?.categories}
+					errors={
+						errors.categories?.message ? [errors.categories.message] : undefined
+					}
+					{...form.register('categories')}
 				/>
 
 				<ChoiceGroup
-					name="appliances"
 					legend="Available appliances"
 					hint="At least one."
 					options={APPLIANCE_LABELS}
-					checked={values.appliances}
-					errors={state.fieldErrors?.appliances}
+					errors={
+						errors.appliances?.message ? [errors.appliances.message] : undefined
+					}
+					{...form.register('appliances')}
 				/>
 
 				<FormField
-					name="servings"
 					label="Number of servings"
 					type="number"
 					inputMode="numeric"
 					min={1}
 					max={MAX_SERVINGS}
 					className="w-24"
-					defaultValue={values.servings}
-					errors={state.fieldErrors?.servings}
+					errors={
+						errors.servings?.message ? [errors.servings.message] : undefined
+					}
+					{...form.register('servings')}
 				/>
 			</FormSection>
 
@@ -96,10 +112,9 @@ export function NewPlanForm({
 					<Label htmlFor="note">Note for this week</Label>
 					<Textarea
 						id="note"
-						name="note"
 						placeholder="e.g. use up the zucchini, no fish this week"
 						maxLength={MAX_NOTE_LENGTH}
-						defaultValue={state.values?.note}
+						{...form.register('note')}
 					/>
 				</div>
 			</FormSection>
@@ -109,19 +124,19 @@ export function NewPlanForm({
 					type="submit"
 					size="lg"
 					className="justify-self-start"
-					disabled={pending}
+					disabled={isSubmitting}
 				>
-					{pending && <Loader2Icon className="animate-spin" />}
-					{pending ? 'Generating…' : 'Generate plan'}
+					{isSubmitting && <Loader2Icon className="animate-spin" />}
+					{isSubmitting ? 'Generating…' : 'Generate plan'}
 				</Button>
-				{pending && (
+				{isSubmitting && (
 					<output className="block text-sm text-muted-foreground">
 						This can take up to a minute. Please keep this page open.
 					</output>
 				)}
-				{state.formError && !pending && (
+				{errors.root?.message && !isSubmitting && (
 					<p role="alert" className="text-sm text-destructive">
-						{state.formError}
+						{errors.root.message}
 					</p>
 				)}
 			</div>

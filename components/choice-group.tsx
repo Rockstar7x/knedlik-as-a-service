@@ -1,13 +1,17 @@
 import { CheckIcon } from 'lucide-react';
+import type { ComponentProps } from 'react';
 
-type ChoiceGroupProps = {
+type ChoiceGroupProps = Omit<
+	ComponentProps<'input'>,
+	'type' | 'name' | 'value' | 'checked'
+> & {
 	name: string;
 	legend: string;
 	hint?: string;
 	/** checkbox = pick any number, radio = pick exactly one. */
 	type?: 'checkbox' | 'radio';
 	options: Record<string, string>;
-	checked: string[];
+	checked?: string[];
 	errors?: string[];
 };
 
@@ -19,7 +23,8 @@ export function ChoiceGroup({
 	type = 'checkbox',
 	options,
 	checked,
-	errors
+	errors,
+	...inputProps
 }: ChoiceGroupProps) {
 	const hintId = `${name}-hint`;
 	const errorId = `${name}-error`;
@@ -51,8 +56,9 @@ export function ChoiceGroup({
 							type={type}
 							name={name}
 							value={value}
-							defaultChecked={checked.includes(value)}
+							defaultChecked={checked?.includes(value)}
 							className="sr-only"
+							{...inputProps}
 						/>
 						<CheckIcon
 							aria-hidden
