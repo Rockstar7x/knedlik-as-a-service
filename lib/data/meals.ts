@@ -12,6 +12,7 @@ import { requireUser } from '@/lib/auth/dal';
 import { updateChecksAfterReplace } from '@/lib/data/shopping-items';
 import { mealPlanTag } from '@/lib/data/tags';
 import { type Meal, type Recipe } from '@/lib/meals';
+import { createAdminClient } from '@/lib/supabase/admin';
 import type { Tables } from '@/lib/supabase/database.types';
 import { createClient } from '@/lib/supabase/server';
 import { isId } from '@/lib/validation/ids';
@@ -51,41 +52,49 @@ export function toMeal(row: MealRow, servings: number): Meal {
 	};
 }
 
+async function getMealByUserId(
+	userId: string,
+	planId: string,
+	mealId: string
+): Promise<Recipe | null> {
+	'use cache';
+	cacheTag(mealPlanTag(planId));
+	cacheLife('hours');
+
+	const supabase = createAdminClient();
+	const { data, error } = await supabase
+		.from('meals')
+		.select(
+			`${MEAL_COLUMNS}, meal_plans!inner(servings), meal_ingredients(id, name, quantity, unit), meal_steps(position, text)`
+		)
+		.eq('id', mealId)
+		.eq('plan_id', planId)
+		.eq('meal_plans.user_id', userId)
+		.order('name', { referencedTable: 'meal_ingredients' })
+		.order('position', { referencedTable: 'meal_steps' })
+		.maybeSingle();
+	if (error) throw new Error(`Failed to load meal: ${error.message}`);
+	if (!data) return null;
+
+	return {
+		...toMeal(data, data.meal_plans.servings),
+		ingredients: data.meal_ingredients,
+		steps: data.meal_steps
+	};
+}
+
 /**
  * A meal with its ingredients and steps, or null if it does not exist, does
  * not belong to the plan, or the plan is not the signed-in user's.
  *
- * cache(): generateMetadata and the page share one query per request.
+ * cache(): generateMetadata and the page share one call per request.
  */
 export const getMyMeal = cache(
 	async (planId: string, mealId: string): Promise<Recipe | null> => {
-		'use cache: private';
-		cacheTag(mealPlanTag(planId));
-		cacheLife({ stale: 30 });
-
 		const user = await requireUser(`/plans/${planId}/meals/${mealId}`);
 		if (!isId(planId) || !isId(mealId)) return null;
 
-		const supabase = await createClient();
-		const { data, error } = await supabase
-			.from('meals')
-			.select(
-				`${MEAL_COLUMNS}, meal_plans!inner(servings), meal_ingredients(id, name, quantity, unit), meal_steps(position, text)`
-			)
-			.eq('id', mealId)
-			.eq('plan_id', planId)
-			.eq('meal_plans.user_id', user.id)
-			.order('name', { referencedTable: 'meal_ingredients' })
-			.order('position', { referencedTable: 'meal_steps' })
-			.maybeSingle();
-		if (error) throw new Error(`Failed to load meal: ${error.message}`);
-		if (!data) return null;
-
-		return {
-			...toMeal(data, data.meal_plans.servings),
-			ingredients: data.meal_ingredients,
-			steps: data.meal_steps.map(step => step.text)
-		};
+		return await getMealByUserId(user.id, planId, mealId);
 	}
 );
 
@@ -98,10 +107,10 @@ export type MealReplacementContext = {
 };
 
 export async function getMealReplacementContext(
+	userId: string,
 	planId: string,
 	mealId: string
 ): Promise<MealReplacementContext | null> {
-	const user = await requireUser(`/plans/${planId}/meals/${mealId}`);
 	if (!isId(planId) || !isId(mealId)) return null;
 
 	const supabase = await createClient();
@@ -111,7 +120,7 @@ export async function getMealReplacementContext(
 			'week_start, meal_types, categories, appliances, servings, diet, allergens, disliked_ingredients, max_prep_minutes, daily_kcal_target, cooking_skill, weekly_budget_czk, meals(id, date, meal_type, name)'
 		)
 		.eq('id', planId)
-		.eq('user_id', user.id)
+		.eq('user_id', userId)
 		.maybeSingle();
 	if (error) throw new Error(`Failed to load meal plan: ${error.message}`);
 	if (!data) return null;
@@ -141,11 +150,11 @@ export async function getMealReplacementContext(
 }
 
 export async function replaceMeal(
+	userId: string,
 	planId: string,
 	mealId: string,
 	meal: GeneratedMeal
 ): Promise<void> {
-	const user = await requireUser(`/plans/${planId}/meals/${mealId}`);
 	if (!isId(planId) || !isId(mealId)) throw new Error('Meal not found.');
 
 	const supabase = await createClient();
@@ -156,7 +165,7 @@ export async function replaceMeal(
 		)
 		.eq('id', mealId)
 		.eq('plan_id', planId)
-		.eq('meal_plans.user_id', user.id)
+		.eq('meal_plans.user_id', userId)
 		.maybeSingle();
 	if (ownedError) {
 		throw new Error(`Failed to load meal: ${ownedError.message}`);
@@ -222,5 +231,10 @@ export async function replaceMeal(
 
 	// The ingredients before the replacement decide which shopping items stay
 	// checked: new and changed items become unchecked.
-	await updateChecksAfterReplace(planId, mealId, owned.meal_ingredients);
+	await updateChecksAfterReplace(
+		userId,
+		planId,
+		mealId,
+		owned.meal_ingredients
+	);
 }
