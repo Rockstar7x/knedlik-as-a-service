@@ -51,31 +51,16 @@ async function NewPlan({
 
 	return (
 		<>
-			<div className="grid gap-2">
-				<Link
-					href="/plans"
-					className={buttonVariants({
-						variant: 'ghost',
-						size: 'sm',
-						className: 'justify-self-start'
-					})}
-				>
-					← All plans
-				</Link>
-				<div className="grid gap-1">
-					<h1 className="text-2xl font-semibold">New meal plan</h1>
-					<p className="text-sm text-muted-foreground">
-						{dates.length === 1
-							? formatDay(firstDate)
-							: `${formatDay(firstDate)} – ${formatDay(lastDate)}`}{' '}
-						· {dates.length} {dates.length === 1 ? 'day' : 'days'}
-					</p>
-					{dates.length < 7 && (
-						<p className="text-sm text-muted-foreground">
-							Planning starts today. Earlier days of this week are skipped.
-						</p>
-					)}
-				</div>
+			<div className="grid gap-1 text-sm text-muted-foreground">
+				<p>
+					{dates.length === 1
+						? formatDay(firstDate)
+						: `${formatDay(firstDate)} – ${formatDay(lastDate)}`}{' '}
+					· {dates.length} {dates.length === 1 ? 'day' : 'days'}
+				</p>
+				{dates.length < 7 && (
+					<p>Planning starts today. Earlier days of this week are skipped.</p>
+				)}
 			</div>
 
 			<NewPlanForm
@@ -94,7 +79,7 @@ async function NewPlan({
 function NewPlanSkeleton() {
 	return (
 		<div className="grid gap-6">
-			<Skeleton className="h-14 w-2/3" />
+			<Skeleton className="h-5 w-64" />
 			<Skeleton className="h-96 rounded-xl" />
 			<Skeleton className="h-44 rounded-xl" />
 		</div>
@@ -103,7 +88,20 @@ function NewPlanSkeleton() {
 
 export default function NewPlanPage({ searchParams }: NewPlanProps) {
 	return (
-		<main className="mx-auto grid w-full max-w-4xl gap-8 px-6 pb-6">
+		<main id="main" className="mx-auto grid w-full max-w-4xl gap-8 px-6 pb-6">
+			<div className="grid gap-2">
+				<Link
+					href="/plans"
+					className={buttonVariants({
+						variant: 'ghost',
+						size: 'sm',
+						className: 'justify-self-start'
+					})}
+				>
+					← All plans
+				</Link>
+				<h1 className="text-2xl font-semibold">New meal plan</h1>
+			</div>
 			<Suspense fallback={<NewPlanSkeleton />}>
 				<NewPlan searchParams={searchParams} />
 			</Suspense>

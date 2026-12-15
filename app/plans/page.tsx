@@ -3,9 +3,10 @@ import Link from 'next/link';
 import { Suspense } from 'react';
 
 import { Skeleton } from '@/components/ui/skeleton';
-import { WeekCard } from '@/components/week-card';
 import { getMyMealPlans } from '@/lib/data/meal-plans';
 import { addWeeks, formatWeek, getWeekStart } from '@/lib/week';
+
+import { WeekCard } from './week-card';
 
 export const metadata: Metadata = {
 	title: 'Meal plans'
@@ -69,7 +70,7 @@ function MealPlanListSkeleton() {
 
 export default function PlansPage() {
 	return (
-		<main className="mx-auto grid w-full max-w-4xl gap-8 px-6 pb-6">
+		<main id="main" className="mx-auto grid w-full max-w-4xl gap-8 px-6 pb-6">
 			<h1 className="text-2xl font-semibold">Your meal plans</h1>
 			<Suspense fallback={<MealPlanListSkeleton />}>
 				<MealPlanList />

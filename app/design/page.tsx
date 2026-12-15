@@ -1,3 +1,5 @@
+import type { Metadata } from 'next';
+
 import { DayPlan } from '@/components/day-plan';
 import { MacroBar } from '@/components/macro-bar';
 import { MealCard } from '@/components/meal-card';
@@ -58,9 +60,13 @@ const shoppingItems: ShoppingItem[] = [
 	mockItem('Butter', 12.5, 'G')
 ];
 
+export const metadata: Metadata = {
+	title: 'Design'
+};
+
 export default function DesignPage() {
 	return (
-		<main className="mx-auto grid w-full max-w-4xl gap-8 px-6 pb-6">
+		<main id="main" className="mx-auto grid w-full max-w-4xl gap-8 px-6 pb-6">
 			<h1 className="text-2xl font-semibold">Design</h1>
 
 			<section className="grid gap-4">

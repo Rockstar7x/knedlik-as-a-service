@@ -10,7 +10,10 @@ export const metadata: Metadata = {
 // Unknown URLs and every notFound() call in the app.
 export default function NotFound() {
 	return (
-		<main className="flex flex-1 items-center justify-center px-6 pb-24">
+		<main
+			id="main"
+			className="flex flex-1 items-center justify-center px-6 pb-24"
+		>
 			<div className="flex max-w-md flex-col items-center gap-4 text-center">
 				<h1 className="text-6xl font-semibold tracking-tight text-primary">
 					404

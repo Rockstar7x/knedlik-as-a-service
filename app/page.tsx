@@ -1,16 +1,15 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
 
-import { HowItWorks } from '@/components/home/how-it-works';
-import { PlanPreview } from '@/components/home/plan-preview';
-import {
-	TodayOverview,
-	TodayOverviewSkeleton
-} from '@/components/home/today-overview';
 import { buttonVariants } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getMyPreferences } from '@/lib/data/preferences';
 import { getMyProfile } from '@/lib/data/profiles';
+
+import { HowItWorks } from './_home/how-it-works';
+import { PlanPreview } from './_home/plan-preview';
+import { TodayOverview } from './_home/today-overview';
+import { TodayOverviewSkeleton } from './_home/today-overview-skeleton';
 
 async function UserSection() {
 	const profile = await getMyProfile();
@@ -86,7 +85,7 @@ async function HomeContent() {
 export default function Home() {
 	return (
 		<div className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-12 px-6 pb-6">
-			<main className="flex flex-col gap-12">
+			<main id="main" className="flex flex-col gap-12">
 				<section className="flex flex-col items-start gap-4">
 					<h1 className="text-4xl font-bold tracking-tight">
 						Stop deciding what to cook.
