@@ -16,7 +16,9 @@ const INVALID_INPUT = 'Check the form and try again.';
 
 type RedirectResult = ActionResult<{ redirectTo: string }>;
 
-export async function signUp(input: SignUpValues): Promise<RedirectResult> {
+export async function signUpAction(
+	input: SignUpValues
+): Promise<RedirectResult> {
 	const parsed = signUpSchema.safeParse(input);
 	if (!parsed.success) {
 		return { error: INVALID_INPUT };
@@ -45,7 +47,7 @@ export async function signUp(input: SignUpValues): Promise<RedirectResult> {
 	return { redirectTo: '/auth/sign-up-success' };
 }
 
-export async function signIn(input: LoginInput): Promise<RedirectResult> {
+export async function signInAction(input: LoginInput): Promise<RedirectResult> {
 	const parsed = loginInputSchema.safeParse(input);
 	if (!parsed.success) {
 		return { error: INVALID_INPUT };
@@ -63,7 +65,7 @@ export async function signIn(input: LoginInput): Promise<RedirectResult> {
 	return { redirectTo: next };
 }
 
-export async function signOut(): Promise<ActionResult> {
+export async function signOutAction(): Promise<ActionResult> {
 	const supabase = await createClient();
 	const { error } = await supabase.auth.signOut();
 	if (error) {
