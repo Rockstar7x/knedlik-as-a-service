@@ -9,8 +9,8 @@ import { redirectPreservingSession, updateSession } from '@/lib/supabase/proxy';
  *      can't use.
  *
  * It is NOT the security boundary. Every protected page, Server Action and
- * Route Handler verifies the user itself via lib/auth/dal.ts, and Postgres
- * RLS limits every query to the user's own rows.
+ * Route Handler verifies the user itself via lib/auth/dal.ts, and lib/data/*
+ * limits every query to the user's own rows.
  */
 
 /** Metadata files that crawlers and link previews fetch without signing in. */
@@ -21,6 +21,7 @@ function isPublicPath(pathname: string) {
 	return (
 		pathname === '/' ||
 		pathname.startsWith('/auth/') ||
+		pathname.startsWith('/api/auth/') ||
 		PUBLIC_METADATA_PATHS.includes(pathname) ||
 		pathname.startsWith('/opengraph-image')
 	);
