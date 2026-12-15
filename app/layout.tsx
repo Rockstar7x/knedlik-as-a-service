@@ -4,6 +4,7 @@ import { Toaster } from 'sonner';
 
 import { UserProvider } from '@/components/auth/user-provider';
 import { Providers } from '@/components/providers';
+import { SiteFooter } from '@/components/site-footer';
 import { SiteHeader } from '@/components/site-header';
 import { getMyProfile } from '@/lib/data/profiles';
 import { SITE_URL } from '@/lib/site';
@@ -47,10 +48,17 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
 			className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
 		>
 			<body className="flex min-h-full flex-col">
+				<a
+					href="#main"
+					className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:ring-3 focus:ring-ring/50"
+				>
+					Skip to content
+				</a>
 				<Providers>
 					<UserProvider userPromise={userPromise}>
 						<SiteHeader />
 						{children}
+						<SiteFooter />
 						<Toaster richColors />
 					</UserProvider>
 				</Providers>
