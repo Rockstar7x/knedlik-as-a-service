@@ -5,8 +5,9 @@ import { cache } from 'react';
 import { type GeneratedPlan, normalizeIngredientName } from '@/lib/ai';
 import { requireUser } from '@/lib/auth/dal';
 import { MEAL_COLUMNS, toMeal } from '@/lib/data/meals';
-import { mealPlanTag } from '@/lib/data/tags';
+import { mealPlansTag, mealPlanTag } from '@/lib/data/tags';
 import { type Meal } from '@/lib/meals';
+import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { isId } from '@/lib/validation/ids';
 import { type PreferencesInput } from '@/lib/validation/preferences';
@@ -26,22 +27,18 @@ export type MealPlanDTO = {
 
 export class PlanExistsError extends Error {}
 
-/**
- * Meal plans of the signed-in user, newest first.
- *
- * The explicit user_id filter and RLS both limit this to the user's own rows:
- * if one of them is ever wrong, the other still protects the data.
- */
-export async function getMyMealPlans(
-	returnTo = '/plans'
+async function getMealPlansByUserId(
+	userId: string
 ): Promise<MealPlanSummaryDTO[]> {
-	const user = await requireUser(returnTo);
+	'use cache';
+	cacheTag(mealPlansTag(userId));
+	cacheLife('hours');
 
-	const supabase = await createClient();
+	const supabase = createAdminClient();
 	const { data, error } = await supabase
 		.from('meal_plans')
 		.select('id, week_start, note, meals(count)')
-		.eq('user_id', user.id)
+		.eq('user_id', userId)
 		.order('week_start', { ascending: false });
 	if (error) throw new Error(`Failed to load meal plans: ${error.message}`);
 
@@ -53,47 +50,64 @@ export async function getMyMealPlans(
 	}));
 }
 
+async function getMealPlanByUserId(
+	userId: string,
+	planId: string
+): Promise<MealPlanDTO | null> {
+	'use cache';
+	cacheTag(mealPlanTag(planId));
+	cacheLife('hours');
+
+	const supabase = createAdminClient();
+	const { data, error } = await supabase
+		.from('meal_plans')
+		.select(`id, week_start, servings, meals(${MEAL_COLUMNS})`)
+		.eq('id', planId)
+		.eq('user_id', userId)
+		.maybeSingle();
+	if (error) throw new Error(`Failed to load meal plan: ${error.message}`);
+	if (!data) return null;
+
+	return {
+		id: data.id,
+		weekStart: data.week_start,
+		meals: data.meals.map(meal => toMeal(meal, data.servings))
+	};
+}
+
+/** Meal plans of the signed-in user, newest first. */
+export async function getMyMealPlans(
+	returnTo = '/plans'
+): Promise<MealPlanSummaryDTO[]> {
+	const user = await requireUser(returnTo);
+	return await getMealPlansByUserId(user.id);
+}
+
 /**
  * A meal plan with its meals, or null if it does not exist or is not the
  * signed-in user's.
  *
- * cache(): generateMetadata and the page share one query per request.
+ * cache(): generateMetadata and the page share one call per request.
  */
 export const getMyMealPlan = cache(
 	async (planId: string): Promise<MealPlanDTO | null> => {
-		'use cache: private';
-		cacheTag(mealPlanTag(planId));
-		cacheLife({ stale: 30 });
-
 		const user = await requireUser(`/plans/${planId}`);
 		if (!isId(planId)) return null;
 
-		const supabase = await createClient();
-		const { data, error } = await supabase
-			.from('meal_plans')
-			.select(`id, week_start, servings, meals(${MEAL_COLUMNS})`)
-			.eq('id', planId)
-			.eq('user_id', user.id)
-			.maybeSingle();
-		if (error) throw new Error(`Failed to load meal plan: ${error.message}`);
-		if (!data) return null;
-
-		return {
-			id: data.id,
-			weekStart: data.week_start,
-			meals: data.meals.map(meal => toMeal(meal, data.servings))
-		};
+		return await getMealPlanByUserId(user.id, planId);
 	}
 );
 
 /**
- * Deletes a meal plan of the signed-in user. Its meals, ingredients and steps
- * go with it (on delete cascade).
+ * Deletes a meal plan of a user. Its meals, ingredients and steps go with it
+ * (on delete cascade).
  *
  * Returns false if the plan does not exist or is not the user's.
  */
-export async function deleteMyMealPlan(planId: string): Promise<boolean> {
-	const user = await requireUser(`/plans/${planId}`);
+export async function deleteMyMealPlan(
+	userId: string,
+	planId: string
+): Promise<boolean> {
 	if (!isId(planId)) return false;
 
 	const supabase = await createClient();
@@ -101,27 +115,29 @@ export async function deleteMyMealPlan(planId: string): Promise<boolean> {
 		.from('meal_plans')
 		.delete()
 		.eq('id', planId)
-		.eq('user_id', user.id)
+		.eq('user_id', userId)
 		.select('id');
 	if (error) throw new Error(`Failed to delete meal plan: ${error.message}`);
 
 	return data.length > 0;
 }
 
-export async function createMealPlan(planData: {
-	weekStart: string;
-	note: string | null;
-	preferences: PreferencesInput;
-	plan: GeneratedPlan;
-}) {
-	const user = await requireUser('/plans');
+export async function createMealPlan(
+	userId: string,
+	planData: {
+		weekStart: string;
+		note: string | null;
+		preferences: PreferencesInput;
+		plan: GeneratedPlan;
+	}
+) {
 	const supabase = await createClient();
 	const { weekStart, note, preferences, plan } = planData;
 
 	const { data: planRow, error: planError } = await supabase
 		.from('meal_plans')
 		.insert({
-			user_id: user.id,
+			user_id: userId,
 			week_start: weekStart,
 			note,
 			meal_types: preferences.mealTypes,

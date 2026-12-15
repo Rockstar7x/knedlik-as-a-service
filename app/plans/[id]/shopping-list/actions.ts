@@ -1,34 +1,37 @@
 'use server';
 
-import { refresh } from 'next/cache';
-import { z } from 'zod';
+import { updateTag } from 'next/cache';
 
 import { type ActionResult } from '@/lib/action-result';
 import { getCurrentUser, SIGNED_OUT_ERROR } from '@/lib/auth/dal';
 import { setMyIngredientsChecked } from '@/lib/data/shopping-items';
+import { shoppingListTag } from '@/lib/data/tags';
+import {
+	type ToggleShoppingItemInput,
+	toggleShoppingItemSchema
+} from '@/lib/validation/shopping-list';
 
-const argsSchema = z.tuple([
-	z.string(),
-	z.array(z.string()).min(1).max(500),
-	z.boolean()
-]);
-
-export async function toggleShoppingItem(
-	planId: string,
-	ingredientIds: string[],
-	checked: boolean
+export async function toggleShoppingItemAction(
+	input: ToggleShoppingItemInput
 ): Promise<ActionResult> {
-	if (!(await getCurrentUser())) {
+	const user = await getCurrentUser();
+	if (!user) {
 		return { error: SIGNED_OUT_ERROR };
 	}
 
-	const parsed = argsSchema.safeParse([planId, ingredientIds, checked]);
+	const parsed = toggleShoppingItemSchema.safeParse(input);
 	if (!parsed.success) {
 		return { error: 'Could not save the item. Please try again.' };
 	}
+	const { planId, ingredientIds, checked } = parsed.data;
 
 	try {
-		const updated = await setMyIngredientsChecked(...parsed.data);
+		const updated = await setMyIngredientsChecked(
+			user.id,
+			planId,
+			ingredientIds,
+			checked
+		);
 		if (!updated) {
 			return { error: 'This item no longer exists. Reload the page.' };
 		}
@@ -37,6 +40,6 @@ export async function toggleShoppingItem(
 		return { error: 'Could not save the item. Please try again.' };
 	}
 
-	refresh();
+	updateTag(shoppingListTag(planId));
 	return {};
 }

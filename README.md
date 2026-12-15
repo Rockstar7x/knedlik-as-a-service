@@ -100,20 +100,20 @@ The app runs at http://localhost:3000.
 
 Copy `.env.example` to `.env.local` and fill in the values from the Supabase dashboard (**Project Settings → API Keys**) and [Google AI Studio](https://aistudio.google.com/apikey). Never commit `.env.local`.
 
-| Variable                               | Required           | Description                                                                                                                                                                     |
-| -------------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_SUPABASE_URL`             | yes                | Project URL, `https://<project-ref>.supabase.co`                                                                                                                                |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | yes                | Publishable key (`sb_publishable_…`). Safe in the browser, RLS protects the data.                                                                                               |
-| `SUPABASE_SECRET_KEY`                  | only for `db:seed` | Secret key (`sb_secret_…`). Bypasses RLS. Server-only, never prefix `NEXT_PUBLIC_`.                                                                                             |
-| `NEXT_PUBLIC_SITE_URL`                 | no                 | Base URL for the e-mail confirmation link. Defaults to `http://localhost:3000`.                                                                                                 |
-| `GOOGLE_GENERATIVE_AI_API_KEY`         | in production      | Gemini API key. Server-only. Without it, development returns mock AI data.                                                                                                      |
-| `AI_MODEL`                             | no                 | Gemini model id, or several separated by commas, tried in order when one is overloaded. Defaults to `gemini-3.5-flash,gemini-3.8-flash,gemini-3.5-flash-lite,gemini-2.5-flash`. |
-| `AI_MOCK`                              | no                 | `true` returns mock AI data even with a key, e.g. to save the free quota while working on the UI.                                                                               |
-| `AI_DEBUG`                             | no                 | `true` logs every request to Gemini with its status and duration.                                                                                                               |
+| Variable                               | Required      | Description                                                                                                                                                                     |
+| -------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`             | yes           | Project URL, `https://<project-ref>.supabase.co`                                                                                                                                |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | yes           | Publishable key (`sb_publishable_…`). Safe in the browser, RLS protects the data.                                                                                               |
+| `SUPABASE_SECRET_KEY`                  | yes           | Secret key (`sb_secret_…`). Bypasses RLS. Used by the cached reads in `lib/data/` and by `db:seed`. Server-only, never prefix `NEXT_PUBLIC_`.                                   |
+| `NEXT_PUBLIC_SITE_URL`                 | no            | Base URL for the e-mail confirmation link. Defaults to `http://localhost:3000`.                                                                                                 |
+| `GOOGLE_GENERATIVE_AI_API_KEY`         | in production | Gemini API key. Server-only. Without it, development returns mock AI data.                                                                                                      |
+| `AI_MODEL`                             | no            | Gemini model id, or several separated by commas, tried in order when one is overloaded. Defaults to `gemini-3.5-flash,gemini-3.8-flash,gemini-3.5-flash-lite,gemini-2.5-flash`. |
+| `AI_MOCK`                              | no            | `true` returns mock AI data even with a key, e.g. to save the free quota while working on the UI.                                                                               |
+| `AI_DEBUG`                             | no            | `true` logs every request to Gemini with its status and duration.                                                                                                               |
 
 The public variables are validated at runtime in `lib/env.ts`, the AI variables in `lib/ai/model.ts`.
 
-On Vercel, set `GOOGLE_GENERATIVE_AI_API_KEY` as a **Secret** for Production and Preview. It has no `NEXT_PUBLIC_` prefix, so it never reaches the browser.
+On Vercel, set `SUPABASE_SECRET_KEY` and `GOOGLE_GENERATIVE_AI_API_KEY` as **Secrets** for Production and Preview. They have no `NEXT_PUBLIC_` prefix, so they never reach the browser.
 
 ## Database
 
@@ -240,21 +240,55 @@ Dynamic pages (e.g. recipe detail) use `generateMetadata` so the title contains 
 ### Data access
 
 - Pages and Server Actions read and write data only through functions in `lib/data/`, never with the Supabase client directly.
-- Every such function checks the user with `requireUser()` from `lib/auth/dal.ts` and filters by their id explicitly, even though RLS does the same. If one of them is ever wrong, the other still protects the data.
+- Who the user is gets decided in `lib/auth/dal.ts`, outside every cached function: `requireUser()` for pages (redirects to login), `getCurrentUser()` for Server Actions (they return an error instead).
+- **Reads for pages** are `getMy…()` functions. They check the user and pass only the user id to an unexported cached function, see [Caching](#caching).
+- **Functions for Server Actions** (writes, and reads a write depends on) take the user id as their first argument. The action gets it from `getCurrentUser()`, never from the client. They use the session client from `lib/supabase/server.ts`, so RLS limits them to the user's own rows in addition to the explicit filter, and they always read fresh data.
 - They return plain objects with camelCase fields, not database rows, so components do not depend on column names. Types shared with client components live in `lib/meals.ts`.
 - A function that loads one record returns `null` when it does not exist or belongs to someone else. The page then calls `notFound()`.
+
+### Caching
+
+Reads are cached on the server with `'use cache'`, tagged with `cacheTag()` and given an explicit `cacheLife()`:
+
+```ts
+// Not exported: the user id must come from the session.
+async function getMealPlansByUserId(userId: string) {
+	'use cache';
+	cacheTag(mealPlansTag(userId));
+	cacheLife('hours');
+	// query with createAdminClient(), filtered by userId
+}
+
+export async function getMyMealPlans(returnTo = '/plans') {
+	const user = await requireUser(returnTo);
+	return await getMealPlansByUserId(user.id);
+}
+```
+
+- A cached function cannot read cookies, so the session is read outside and the user id is an argument: it becomes part of the cache key, and every user has their own entry.
+- For the same reason a cached function cannot use the session client. It uses `createAdminClient()` from `lib/supabase/admin.ts`, which has the secret key and **bypasses RLS**. Its `user_id` filter is the only protection, so keep these functions unexported and always filter by the user id.
+- Arguments and tags are stored as plain text: use ids only, never tokens or e-mails.
+- After a write, the Server Action calls `updateTag()` with the tags of the data it changed, so the page it returns to already shows the new data. `refresh()` is only for changes outside the cache: the session cookie on login and logout.
+
+| Tag (`lib/data/tags.ts`)  | Cached data                                  | Updated by                          |
+| ------------------------- | -------------------------------------------- | ----------------------------------- |
+| `profileTag(userId)`      | name and e-mail                              | changing the name                   |
+| `preferencesTag(userId)`  | preferences                                  | saving preferences                  |
+| `mealPlansTag(userId)`    | list of the user's plans                     | creating or deleting a plan         |
+| `mealPlanTag(planId)`     | a plan: its meals, recipes and shopping list | replacing a meal, deleting the plan |
+| `shoppingListTag(planId)` | shopping list of a plan                      | checking an item                    |
 
 ## Project structure
 
 ```
 app/                   routes, layouts and pages
 components/ui/         shadcn/ui components
-components/            app-specific components
+components/            components shared by several routes (one-route components sit next to their page)
 lib/                   utilities and shared logic
 lib/ai/                AI generation: schema, prompts, model, mock
 lib/auth/              who the current user is (data access layer)
 lib/data/              database queries, return types the UI uses
-lib/supabase/          Supabase clients and generated database types
+lib/supabase/          Supabase clients (session, admin, browser) and generated database types
 scripts/               seed script
 supabase/migrations/   database schema
 ```

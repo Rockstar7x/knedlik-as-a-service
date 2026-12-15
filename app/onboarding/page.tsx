@@ -1,11 +1,13 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 
+import {
+	FIRST_TIME_DEFAULTS,
+	toFormValues
+} from '@/components/onboarding/form-values';
+import { OnboardingForm } from '@/components/onboarding/onboarding-form';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getMyPreferences } from '@/lib/data/preferences';
-
-import { FIRST_TIME_DEFAULTS, toFormValues } from './form-values';
-import { OnboardingForm } from './onboarding-form';
 
 export const metadata: Metadata = {
 	title: 'Onboarding'
@@ -37,7 +39,7 @@ function PreferencesFormSkeleton() {
 
 export default function OnboardingPage() {
 	return (
-		<main className="mx-auto grid w-full max-w-4xl gap-8 px-6 pb-6">
+		<main id="main" className="mx-auto grid w-full max-w-4xl gap-8 px-6 pb-6">
 			{/* Reads the session cookie, which is request-time data. */}
 			<Suspense fallback={<PreferencesFormSkeleton />}>
 				<PreferencesFormLoader />

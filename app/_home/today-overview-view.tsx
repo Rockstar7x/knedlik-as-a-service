@@ -1,65 +1,13 @@
-import { CalendarPlusIcon, ShoppingBasketIcon } from 'lucide-react';
+import { ShoppingBasketIcon } from 'lucide-react';
 import Link from 'next/link';
 
 import { MacroBar } from '@/components/macro-bar';
 import { MealCard } from '@/components/meal-card';
 import { buttonVariants } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
-import { getMyMealPlan, getMyMealPlans } from '@/lib/data/meal-plans';
-import { getMyShoppingList } from '@/lib/data/shopping-items';
 import { CATEGORY_LABELS } from '@/lib/labels';
-import { groupMealsByDay, type Meal, type ShoppingItem } from '@/lib/meals';
-import { mergeIngredients } from '@/lib/shopping-list';
+import { type Meal, type ShoppingItem } from '@/lib/meals';
 import { shoppingListHref } from '@/lib/validation/shopping-list';
-import { addDays, formatDay, getWeekStart } from '@/lib/week';
-
-/**
- * The signed-in user's day at a glance: today's meals from this week's plan
- * and how far today's shopping list is. Offers to create the plan if there is none.
- */
-export async function TodayOverview() {
-	const plans = await getMyMealPlans('/');
-
-	const now = new Date();
-	const thisWeek = getWeekStart(now);
-	const summary = plans.find(plan => plan.weekStart === thisWeek);
-
-	if (!summary) {
-		return <NoPlanThisWeek weekStart={thisWeek} />;
-	}
-
-	// Today's date as the plan stores it: the matching day of this week.
-	const daysSinceMonday = (now.getDay() + 6) % 7;
-	const today = addDays(thisWeek, daysSinceMonday);
-
-	// Only today's shopping: the card belongs to today's overview.
-	const [plan, shoppingList] = await Promise.all([
-		getMyMealPlan(summary.id),
-		getMyShoppingList(summary.id, { kind: 'day', date: today })
-	]);
-	if (!plan) {
-		return <NoPlanThisWeek weekStart={thisWeek} />;
-	}
-
-	const meals =
-		groupMealsByDay(plan.weekStart, plan.meals).find(day => day.date === today)
-			?.meals ?? [];
-
-	return (
-		<TodayOverviewView
-			planId={plan.id}
-			today={today}
-			meals={meals}
-			shoppingList={
-				shoppingList
-					? mergeIngredients(
-							shoppingList.meals.flatMap(meal => meal.ingredients)
-						)
-					: []
-			}
-		/>
-	);
-}
+import { formatDay } from '@/lib/week';
 
 type TodayOverviewViewProps = {
 	planId: string;
@@ -147,7 +95,7 @@ export function TodayOverviewView({
 
 				<Link
 					href={shoppingListHref(planId, { kind: 'day', date: today })}
-					className="group grid content-start gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10 transition-shadow outline-none hover:ring-primary/50 focus-visible:ring-3 focus-visible:ring-ring/50"
+					className="group grid content-start gap-3 rounded-xl bg-card p-4 ring-1 ring-foreground/10 outline-hidden transition-shadow hover:ring-primary/50 focus-visible:ring-3 focus-visible:ring-ring/50"
 				>
 					<div className="flex items-center gap-2">
 						<ShoppingBasketIcon
@@ -187,52 +135,5 @@ export function TodayOverviewView({
 				</Link>
 			</div>
 		</section>
-	);
-}
-
-function NoPlanThisWeek({ weekStart }: { weekStart: string }) {
-	return (
-		<section
-			aria-labelledby="today"
-			className="flex flex-col items-start gap-4 rounded-2xl bg-accent/60 p-6 sm:flex-row sm:items-center sm:justify-between"
-		>
-			<div className="flex items-start gap-3">
-				<CalendarPlusIcon
-					className="mt-0.5 size-5 shrink-0 text-accent-foreground"
-					aria-hidden
-				/>
-				<div className="grid gap-1">
-					<h2 id="today" className="font-semibold">
-						No plan for this week yet
-					</h2>
-					<p className="text-sm text-muted-foreground">
-						We plan from today until Sunday, using your preferences.
-					</p>
-				</div>
-			</div>
-			<Link href={`/plans/new?week=${weekStart}`} className={buttonVariants()}>
-				Plan this week
-			</Link>
-		</section>
-	);
-}
-
-/** Same layout as TodayOverview with meals, so nothing jumps when it loads. */
-export function TodayOverviewSkeleton() {
-	return (
-		<div className="grid gap-6">
-			<div className="grid gap-2">
-				<Skeleton className="h-4 w-16" />
-				<Skeleton className="h-8 w-48" />
-			</div>
-			<div className="grid gap-6 lg:grid-cols-[1fr_16rem]">
-				<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-					<Skeleton className="h-32 rounded-xl" />
-					<Skeleton className="h-32 rounded-xl" />
-					<Skeleton className="h-32 rounded-xl" />
-				</div>
-				<Skeleton className="h-32 rounded-xl" />
-			</div>
-		</div>
 	);
 }

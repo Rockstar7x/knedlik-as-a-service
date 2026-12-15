@@ -4,7 +4,6 @@ import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
 
 import { ShoppingList } from '@/components/shopping-list';
-import { ShoppingListSortLinks } from '@/components/shopping-list-sort';
 import { buttonVariants } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getMyShoppingList } from '@/lib/data/shopping-items';
@@ -16,6 +15,8 @@ import {
 } from '@/lib/validation/shopping-list';
 import { formatDay, formatWeek } from '@/lib/week';
 
+import { ShoppingListSortLinks } from './shopping-list-sort';
+
 export const metadata: Metadata = {
 	title: 'Shopping list'
 };
@@ -26,10 +27,31 @@ export const metadata: Metadata = {
 
 type ShoppingListPageProps = PageProps<'/plans/[id]/shopping-list'>;
 
-async function PlanShoppingList({
-	params,
-	searchParams
-}: Pick<ShoppingListPageProps, 'params' | 'searchParams'>) {
+type ShoppingListProps = Pick<ShoppingListPageProps, 'params' | 'searchParams'>;
+
+async function BackLink({ params, searchParams }: ShoppingListProps) {
+	const [{ id }, query] = await Promise.all([params, searchParams]);
+	const scope = parseShoppingListScope(query);
+
+	const back =
+		scope?.kind === 'meal'
+			? {
+					href: `/plans/${id}/meals/${scope.mealId}`,
+					label: '← Back to recipe'
+				}
+			: { href: `/plans/${id}`, label: '← Back to plan' };
+
+	return (
+		<Link
+			href={back.href}
+			className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+		>
+			{back.label}
+		</Link>
+	);
+}
+
+async function PlanShoppingList({ params, searchParams }: ShoppingListProps) {
 	const [{ id }, query] = await Promise.all([params, searchParams]);
 	const scope = parseShoppingListScope(query);
 	if (!scope) notFound();
@@ -45,37 +67,18 @@ async function PlanShoppingList({
 				? list.meal?.name
 				: formatWeek(list.weekStart);
 
-	const back =
-		scope.kind === 'meal'
-			? {
-					href: `/plans/${id}/meals/${scope.mealId}`,
-					label: '← Back to recipe'
-				}
-			: { href: `/plans/${id}`, label: '← Back to plan' };
-
 	return (
 		<>
-			<div className="grid justify-items-start gap-2">
-				<Link
-					href={back.href}
-					className={buttonVariants({ variant: 'ghost', size: 'sm' })}
-				>
-					{back.label}
-				</Link>
-				<div className="flex w-full flex-wrap items-end justify-between gap-3">
-					<div className="grid gap-1">
-						<h1 className="text-2xl font-semibold">Shopping list</h1>
-						<p className="text-sm text-muted-foreground">{subtitle}</p>
-					</div>
-					{scope.kind !== 'plan' && (
-						<Link
-							href={shoppingListHref(id, { kind: 'plan' })}
-							className={buttonVariants({ variant: 'outline', size: 'sm' })}
-						>
-							Whole week
-						</Link>
-					)}
-				</div>
+			<div className="flex flex-wrap items-center justify-between gap-3">
+				<p className="text-sm text-muted-foreground">{subtitle}</p>
+				{scope.kind !== 'plan' && (
+					<Link
+						href={shoppingListHref(id, { kind: 'plan' })}
+						className={buttonVariants({ variant: 'outline', size: 'sm' })}
+					>
+						Whole week
+					</Link>
+				)}
 			</div>
 			<ShoppingListSortLinks planId={id} scope={scope} current={sort} />
 			<ShoppingList
@@ -94,9 +97,7 @@ async function PlanShoppingList({
 function ShoppingListSkeleton() {
 	return (
 		<div className="grid gap-3">
-			<Skeleton className="h-7 w-28" />
-			<Skeleton className="h-8 w-48" />
-			<Skeleton className="h-4 w-40" />
+			<Skeleton className="h-5 w-40" />
 			<Skeleton className="h-10" />
 			<Skeleton className="h-10" />
 			<Skeleton className="h-10" />
@@ -109,7 +110,13 @@ export default function ShoppingListPage({
 	searchParams
 }: ShoppingListPageProps) {
 	return (
-		<main className="mx-auto grid w-full max-w-4xl gap-6 px-6 pb-6">
+		<main id="main" className="mx-auto grid w-full max-w-4xl gap-6 px-6 pb-6">
+			<div className="grid justify-items-start gap-2">
+				<Suspense fallback={<Skeleton className="h-7 w-28" />}>
+					<BackLink params={params} searchParams={searchParams} />
+				</Suspense>
+				<h1 className="text-2xl font-semibold">Shopping list</h1>
+			</div>
 			<Suspense fallback={<ShoppingListSkeleton />}>
 				<PlanShoppingList params={params} searchParams={searchParams} />
 			</Suspense>

@@ -5,7 +5,7 @@ import { useMutation } from '@tanstack/react-query';
 import { FormProvider, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 
-import { updateName } from '@/app/profile/actions';
+import { updateNameAction } from '@/app/profile/actions';
 import { FormField } from '@/components/form-field';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -15,7 +15,7 @@ import { updateNameSchema, type UpdateNameValues } from '@/lib/validation/auth';
 const useUpdateNameMutation = () =>
 	useMutation({
 		mutationFn: async (values: UpdateNameValues) =>
-			unwrap(await updateName(values))
+			unwrap(await updateNameAction(values))
 	});
 
 export function AccountForm({

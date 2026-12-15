@@ -26,7 +26,7 @@ import {
 } from '@/lib/validation/plan';
 import { MAX_CATEGORIES, MAX_SERVINGS } from '@/lib/validation/preferences';
 
-import { generatePlan } from './actions';
+import { generatePlanAction } from './actions';
 
 type NewPlanDefaults = Pick<
 	NewPlanValues,
@@ -36,7 +36,7 @@ type NewPlanDefaults = Pick<
 const useGeneratePlanMutation = () =>
 	useMutation({
 		mutationFn: async (values: NewPlanInput) =>
-			unwrap(await generatePlan({ ...values, note: values.note ?? '' }))
+			unwrap(await generatePlanAction({ ...values, note: values.note ?? '' }))
 	});
 
 export function NewPlanForm({
@@ -56,8 +56,10 @@ export function NewPlanForm({
 
 	const onSubmit = (values: NewPlanInput) =>
 		mutation.mutate(values, {
-			// ?created=1 shows a toast on the plan page.
-			onSuccess: ({ planId }) => router.push(`/plans/${planId}?created=1`),
+			onSuccess: ({ planId }) => {
+				toast.success('Your meal plan is ready.');
+				router.push(`/plans/${planId}`);
+			},
 			onError: error => toast.error(error.message)
 		});
 

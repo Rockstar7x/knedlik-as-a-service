@@ -3,7 +3,7 @@
 import { startTransition, useOptimistic } from 'react';
 import { toast } from 'sonner';
 
-import { toggleShoppingItem } from '@/app/plans/[id]/shopping-list/actions';
+import { toggleShoppingItemAction } from '@/app/plans/[id]/shopping-list/actions';
 import { ShoppingListItem } from '@/components/shopping-list-item';
 import { type ShoppingItem } from '@/lib/meals';
 import { type ShoppingListSection } from '@/lib/shopping-list';
@@ -44,11 +44,11 @@ export function ShoppingList({
 	function toggleItem(item: ShoppingItem, checked: boolean) {
 		startTransition(async () => {
 			setItemChecked({ ingredientIds: item.ingredientIds, checked });
-			const result = await toggleShoppingItem(
+			const result = await toggleShoppingItemAction({
 				planId,
-				item.ingredientIds,
+				ingredientIds: item.ingredientIds,
 				checked
-			);
+			});
 			if (result.error) toast.error(result.error);
 		});
 	}

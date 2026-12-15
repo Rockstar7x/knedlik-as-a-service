@@ -3,11 +3,11 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { FormProvider, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 
-import { signIn } from '@/app/auth/actions';
+import { signInAction } from '@/app/auth/actions';
 import { FormField } from '@/components/form-field';
 import { Button } from '@/components/ui/button';
 import {
@@ -26,14 +26,11 @@ import {
 
 const useLoginMutation = () =>
 	useMutation({
-		mutationFn: async (input: LoginInput) => unwrap(await signIn(input))
+		mutationFn: async (input: LoginInput) => unwrap(await signInAction(input))
 	});
 
 export function LoginForm() {
 	const router = useRouter();
-
-	const next = useSearchParams().get('next') ?? '/';
-
 	const form = useForm<LoginValues>({
 		resolver: zodResolver(loginSchema),
 		defaultValues: { email: '', password: '' }
@@ -43,7 +40,10 @@ export function LoginForm() {
 
 	const onSubmit = (values: LoginValues) =>
 		mutation.mutate(
-			{ ...values, next },
+			{
+				...values,
+				next: new URLSearchParams(window.location.search).get('next') ?? '/'
+			},
 			{
 				onSuccess: ({ redirectTo }) => router.push(redirectTo),
 				onError: error => toast.error(error.message)
@@ -53,7 +53,9 @@ export function LoginForm() {
 	return (
 		<Card className="w-full max-w-sm">
 			<CardHeader>
-				<CardTitle>Log in</CardTitle>
+				<CardTitle>
+					<h1>Log in</h1>
+				</CardTitle>
 				<CardDescription>Enter your email and password.</CardDescription>
 			</CardHeader>
 			<CardContent>

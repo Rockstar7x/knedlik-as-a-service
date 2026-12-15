@@ -119,12 +119,12 @@ async function Recipe({ params }: { params: RecipePageProps['params'] }) {
 				<section className="grid content-start gap-4">
 					<h2 className="text-lg font-semibold">Steps</h2>
 					<ol className="grid gap-4">
-						{meal.steps.map((step, index) => (
-							<li key={index} className="flex gap-3">
+						{meal.steps.map(step => (
+							<li key={step.position} className="flex gap-3">
 								<span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-secondary text-sm font-medium text-secondary-foreground">
-									{index + 1}
+									{step.position}
 								</span>
-								<p className="pt-0.5 leading-relaxed">{step}</p>
+								<p className="pt-0.5 leading-relaxed">{step.text}</p>
 							</li>
 						))}
 					</ol>
@@ -151,7 +151,7 @@ function RecipeSkeleton() {
 
 export default function RecipePage({ params }: RecipePageProps) {
 	return (
-		<main className="mx-auto grid w-full max-w-4xl gap-8 px-6 pb-6">
+		<main id="main" className="mx-auto grid w-full max-w-4xl gap-8 px-6 pb-6">
 			<Suspense fallback={<RecipeSkeleton />}>
 				<Recipe params={params} />
 			</Suspense>

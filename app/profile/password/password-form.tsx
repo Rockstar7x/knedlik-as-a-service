@@ -5,7 +5,7 @@ import { useMutation } from '@tanstack/react-query';
 import { FormProvider, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 
-import { changePassword } from '@/app/profile/actions';
+import { changePasswordAction } from '@/app/profile/actions';
 import { FormField } from '@/components/form-field';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -18,7 +18,7 @@ import {
 const useChangePasswordMutation = () =>
 	useMutation({
 		mutationFn: async (values: ChangePasswordValues) =>
-			unwrap(await changePassword(values))
+			unwrap(await changePasswordAction(values))
 	});
 
 export function PasswordForm() {

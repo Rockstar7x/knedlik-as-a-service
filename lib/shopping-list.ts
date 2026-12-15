@@ -51,33 +51,24 @@ export function shoppingItemKey(ingredient: { name: string; unit: Unit }) {
 export function mergeIngredients(
 	ingredients: ShoppingIngredient[]
 ): ShoppingItem[] {
-	const items = new Map<string, ShoppingItem & { checkedCount: number }>();
-
-	for (const ingredient of ingredients) {
-		const key = shoppingItemKey(ingredient);
-		const item = items.get(key) ?? {
-			id: key,
-			name: normalizeIngredientName(ingredient.name),
-			quantity: 0,
-			unit: ingredient.unit,
-			ingredientIds: [],
-			checked: false,
-			partlyChecked: false,
-			checkedCount: 0
-		};
-		item.quantity += ingredient.quantity;
-		item.ingredientIds.push(ingredient.id);
-		if (ingredient.checked) item.checkedCount += 1;
-		items.set(key, item);
-	}
-
-	return [...items.values()]
-		.map(({ checkedCount, ...item }) => ({
-			...item,
-			checked: checkedCount === item.ingredientIds.length,
-			partlyChecked:
-				checkedCount > 0 && checkedCount < item.ingredientIds.length
-		}))
+	return [...Map.groupBy(ingredients, shoppingItemKey)]
+		.map(([key, group]) => {
+			const checkedCount = group.filter(
+				ingredient => ingredient.checked
+			).length;
+			return {
+				id: key,
+				name: normalizeIngredientName(group[0].name),
+				quantity: group.reduce(
+					(sum, ingredient) => sum + ingredient.quantity,
+					0
+				),
+				unit: group[0].unit,
+				ingredientIds: group.map(ingredient => ingredient.id),
+				checked: checkedCount === group.length,
+				partlyChecked: checkedCount > 0 && checkedCount < group.length
+			};
+		})
 		.toSorted((a, b) => a.name.localeCompare(b.name, 'en'));
 }
 

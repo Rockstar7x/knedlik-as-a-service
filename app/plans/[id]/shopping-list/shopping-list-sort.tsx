@@ -45,7 +45,7 @@ export function ShoppingListSortLinks({
 								// The list changes in place, so keep the scroll position.
 								scroll={false}
 								className={cn(
-									'inline-flex h-7 items-center rounded-4xl px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none',
+									'inline-flex h-7 items-center rounded-4xl px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-hidden',
 									isActive && 'bg-background text-foreground shadow-sm'
 								)}
 							>

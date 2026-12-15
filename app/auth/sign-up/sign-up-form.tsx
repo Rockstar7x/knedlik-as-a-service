@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation';
 import { FormProvider, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 
-import { signUp } from '@/app/auth/actions';
+import { signUpAction } from '@/app/auth/actions';
 import { FormField } from '@/components/form-field';
 import { Button } from '@/components/ui/button';
 import {
@@ -22,7 +22,8 @@ import { signUpSchema, type SignUpValues } from '@/lib/validation/auth';
 
 const useSignUpMutation = () =>
 	useMutation({
-		mutationFn: async (values: SignUpValues) => unwrap(await signUp(values))
+		mutationFn: async (values: SignUpValues) =>
+			unwrap(await signUpAction(values))
 	});
 
 export function SignUpForm() {
@@ -43,7 +44,9 @@ export function SignUpForm() {
 	return (
 		<Card className="w-full max-w-sm">
 			<CardHeader>
-				<CardTitle>Sign up</CardTitle>
+				<CardTitle>
+					<h1>Sign up</h1>
+				</CardTitle>
 				<CardDescription>Create a new account.</CardDescription>
 			</CardHeader>
 			<CardContent>

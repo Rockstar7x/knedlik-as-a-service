@@ -11,7 +11,6 @@ import { groupMealsByDay } from '@/lib/meals';
 import { formatWeek } from '@/lib/week';
 
 import { DeletePlanButton } from './delete-plan-button';
-import { PlanCreatedToast } from './plan-created-toast';
 
 type MealPlanPageProps = PageProps<'/plans/[id]'>;
 
@@ -25,6 +24,32 @@ export async function generateMetadata({
 	};
 }
 
+async function PlanHeader({ params }: { params: MealPlanPageProps['params'] }) {
+	const { id } = await params;
+	const plan = await getMyMealPlan(id);
+
+	if (!plan) {
+		return null;
+	}
+
+	return (
+		<>
+			<div className="flex flex-wrap gap-2">
+				<Link
+					href={`/plans/${plan.id}/shopping-list`}
+					className={buttonVariants({ variant: 'outline' })}
+				>
+					Shopping list
+				</Link>
+				<DeletePlanButton planId={plan.id} />
+			</div>
+			<p className="order-last basis-full text-sm text-muted-foreground">
+				{formatWeek(plan.weekStart)}
+			</p>
+		</>
+	);
+}
+
 async function WeekPlan({ params }: { params: MealPlanPageProps['params'] }) {
 	const { id } = await params;
 	const plan = await getMyMealPlan(id);
@@ -33,10 +58,29 @@ async function WeekPlan({ params }: { params: MealPlanPageProps['params'] }) {
 		notFound();
 	}
 
-	const days = groupMealsByDay(plan.weekStart, plan.meals);
+	return groupMealsByDay(plan.weekStart, plan.meals).map(day => (
+		<DayPlan
+			key={day.date}
+			date={day.date}
+			meals={day.meals}
+			planId={plan.id}
+		/>
+	));
+}
 
+function WeekPlanSkeleton() {
 	return (
-		<>
+		<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+			<Skeleton className="h-28 rounded-xl" />
+			<Skeleton className="h-28 rounded-xl" />
+			<Skeleton className="h-28 rounded-xl" />
+		</div>
+	);
+}
+
+export default function MealPlanPage({ params }: MealPlanPageProps) {
+	return (
+		<main id="main" className="mx-auto grid w-full max-w-4xl gap-8 px-6 pb-6">
 			<div className="grid gap-2">
 				<Link
 					href="/plans"
@@ -48,59 +92,15 @@ async function WeekPlan({ params }: { params: MealPlanPageProps['params'] }) {
 				>
 					← All plans
 				</Link>
-				<div className="flex flex-wrap items-center justify-between gap-3">
-					<div className="grid gap-1">
-						<h1 className="text-2xl font-semibold">Meal plan</h1>
-						<p className="text-sm text-muted-foreground">
-							{formatWeek(plan.weekStart)}
-						</p>
-					</div>
-					<div className="flex flex-wrap gap-2">
-						<Link
-							href={`/plans/${plan.id}/shopping-list`}
-							className={buttonVariants({ variant: 'outline' })}
-						>
-							Shopping list
-						</Link>
-						<DeletePlanButton planId={plan.id} />
-					</div>
+				<div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+					<h1 className="text-2xl font-semibold">Meal plan</h1>
+					<Suspense fallback={<Skeleton className="h-8 w-56" />}>
+						<PlanHeader params={params} />
+					</Suspense>
 				</div>
 			</div>
-
-			{days.map(day => (
-				<DayPlan
-					key={day.date}
-					date={day.date}
-					meals={day.meals}
-					planId={plan.id}
-				/>
-			))}
-		</>
-	);
-}
-
-function WeekPlanSkeleton() {
-	return (
-		<>
-			<Skeleton className="h-8 w-48" />
-			<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-				<Skeleton className="h-28 rounded-xl" />
-				<Skeleton className="h-28 rounded-xl" />
-				<Skeleton className="h-28 rounded-xl" />
-			</div>
-		</>
-	);
-}
-
-export default function MealPlanPage({ params }: MealPlanPageProps) {
-	return (
-		<main className="mx-auto grid w-full max-w-4xl gap-8 px-6 pb-6">
 			<Suspense fallback={<WeekPlanSkeleton />}>
 				<WeekPlan params={params} />
-			</Suspense>
-			{/* useSearchParams() reads request-time data. */}
-			<Suspense>
-				<PlanCreatedToast />
 			</Suspense>
 		</main>
 	);

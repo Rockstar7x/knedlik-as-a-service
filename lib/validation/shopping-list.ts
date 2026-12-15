@@ -59,6 +59,14 @@ export function parseShoppingListSort(
 	return shoppingListSorts(scope).find(option => option === sort) ?? 'name';
 }
 
+export const toggleShoppingItemSchema = z.object({
+	planId: z.guid(),
+	ingredientIds: z.array(z.guid()).min(1).max(500),
+	checked: z.boolean()
+});
+
+export type ToggleShoppingItemInput = z.infer<typeof toggleShoppingItemSchema>;
+
 /** URL of a shopping list. */
 export function shoppingListHref(
 	planId: string,

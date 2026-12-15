@@ -1,7 +1,12 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Suspense } from 'react';
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+
+export const metadata: Metadata = {
+	title: 'Something went wrong'
+};
 
 async function ErrorMessage({
 	searchParams
@@ -16,10 +21,12 @@ export default function AuthErrorPage({
 	searchParams
 }: PageProps<'/auth/error'>) {
 	return (
-		<main className="flex flex-1 items-center justify-center p-6">
+		<main id="main" className="flex flex-1 items-center justify-center p-6">
 			<Card className="w-full max-w-sm">
 				<CardHeader>
-					<CardTitle>Something went wrong</CardTitle>
+					<CardTitle>
+						<h1>Something went wrong</h1>
+					</CardTitle>
 				</CardHeader>
 				<CardContent className="flex flex-col gap-4 text-sm">
 					<Suspense fallback={<p>&nbsp;</p>}>

@@ -26,11 +26,18 @@ import {
 import { isPlannableWeek } from '@/lib/week';
 
 async function replaceMealWith(
+	userId: string,
 	planId: string,
 	mealId: string,
 	generate: (context: MealReplacementContext) => Promise<GeneratedMeal>
 ): Promise<string | null> {
-	const context = await getMealReplacementContext(planId, mealId);
+	let context: MealReplacementContext | null;
+	try {
+		context = await getMealReplacementContext(userId, planId, mealId);
+	} catch (error) {
+		console.error('Error loading meal:', error);
+		return 'Could not replace the meal. Please try again.';
+	}
 	if (!context) {
 		return 'This meal could not be found.';
 	}
@@ -41,7 +48,7 @@ async function replaceMealWith(
 
 	try {
 		const meal = await generate(context);
-		await replaceMeal(planId, mealId, meal);
+		await replaceMeal(userId, planId, mealId, meal);
 	} catch (error) {
 		if (error instanceof AiError) {
 			return aiErrorMessage(error.code);
@@ -53,10 +60,11 @@ async function replaceMealWith(
 	return null;
 }
 
-export async function completeMeal(
+export async function completeMealAction(
 	input: CompleteMealInput
 ): Promise<ActionResult> {
-	if (!(await getCurrentUser())) {
+	const user = await getCurrentUser();
+	if (!user) {
 		return { error: SIGNED_OUT_ERROR };
 	}
 
@@ -66,7 +74,7 @@ export async function completeMeal(
 	}
 	const { planId, mealId, mealName } = parsed.data;
 
-	const error = await replaceMealWith(planId, mealId, context =>
+	const error = await replaceMealWith(user.id, planId, mealId, context =>
 		completeMealByName({
 			preferences: context.preferences,
 			slot: context.slot,
@@ -81,10 +89,11 @@ export async function completeMeal(
 	return {};
 }
 
-export async function suggestReplacement(
+export async function suggestReplacementAction(
 	input: SuggestMealInput
 ): Promise<ActionResult> {
-	if (!(await getCurrentUser())) {
+	const user = await getCurrentUser();
+	if (!user) {
 		return { error: SIGNED_OUT_ERROR };
 	}
 
@@ -94,7 +103,7 @@ export async function suggestReplacement(
 	}
 	const { planId, mealId, note } = parsed.data;
 
-	const error = await replaceMealWith(planId, mealId, context =>
+	const error = await replaceMealWith(user.id, planId, mealId, context =>
 		suggestMeal({
 			preferences: context.preferences,
 			slot: context.slot,

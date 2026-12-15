@@ -6,11 +6,11 @@ import { useRouter } from 'next/navigation';
 import { FormProvider, useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 
-import { savePreferences } from '@/app/onboarding/actions';
-import { toFormValues } from '@/app/onboarding/form-values';
+import { savePreferencesAction } from '@/app/onboarding/actions';
 import { ChoiceGroup } from '@/components/choice-group';
 import { FormField } from '@/components/form-field';
 import { FormSection } from '@/components/form-section';
+import { toFormValues } from '@/components/onboarding/form-values';
 import { Button } from '@/components/ui/button';
 import { unwrap } from '@/lib/action-result';
 import {
@@ -34,7 +34,7 @@ import {
 const useSavePreferencesMutation = () =>
 	useMutation({
 		mutationFn: async (values: PreferencesInput) =>
-			unwrap(await savePreferences(values))
+			unwrap(await savePreferencesAction(values))
 	});
 
 export function OnboardingForm({
@@ -67,10 +67,11 @@ export function OnboardingForm({
 		});
 
 	const isEditing = mode !== 'onboarding';
+	const Heading = mode === 'profile' ? 'h2' : 'h1';
 	return (
 		<>
 			<div className="grid gap-1">
-				<h2
+				<Heading
 					className={
 						mode === 'profile'
 							? 'text-xl font-semibold'
@@ -78,7 +79,7 @@ export function OnboardingForm({
 					}
 				>
 					{isEditing ? 'Your preferences' : "Let's set up your meal plans"}
-				</h2>
+				</Heading>
 				<p className="text-sm text-muted-foreground">
 					{isEditing
 						? 'Changes apply to the next meal plan you generate. Existing plans stay as they are.'

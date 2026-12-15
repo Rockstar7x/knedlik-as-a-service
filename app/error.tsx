@@ -29,7 +29,10 @@ export default function Error({
 			: null;
 
 	return (
-		<main className="flex flex-1 items-center justify-center px-6 pb-24">
+		<main
+			id="main"
+			className="flex flex-1 items-center justify-center px-6 pb-24"
+		>
 			<div className="flex max-w-md flex-col items-center gap-4 text-center">
 				<h1 className="text-2xl font-semibold">Something went wrong</h1>
 				<p className="text-muted-foreground">

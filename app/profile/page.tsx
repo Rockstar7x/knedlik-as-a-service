@@ -2,9 +2,9 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 
-import { toFormValues } from '@/app/onboarding/form-values';
-import { OnboardingForm } from '@/app/onboarding/onboarding-form';
 import { AccountForm } from '@/app/profile/account-form';
+import { toFormValues } from '@/components/onboarding/form-values';
+import { OnboardingForm } from '@/components/onboarding/onboarding-form';
 import { Skeleton } from '@/components/ui/skeleton';
 import { requireUser } from '@/lib/auth/dal';
 import { getMyPreferences } from '@/lib/data/preferences';
@@ -34,7 +34,7 @@ async function PreferencesSection() {
 
 export default function ProfilePage() {
 	return (
-		<main className="mx-auto grid w-full max-w-4xl gap-8 px-6 pb-6">
+		<main id="main" className="mx-auto grid w-full max-w-4xl gap-8 px-6 pb-6">
 			<section className="grid gap-4">
 				<h1 className="text-2xl font-semibold">Profile</h1>
 				{/* Both sections read the session cookie, which is request-time data. */}

@@ -35,7 +35,7 @@ export type Ingredient = {
 export type Recipe = Meal & {
 	ingredients: Ingredient[];
 	/** In the order they are done. */
-	steps: string[];
+	steps: { position: number; text: string }[];
 };
 
 /**

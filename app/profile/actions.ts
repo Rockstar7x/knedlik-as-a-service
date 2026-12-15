@@ -1,10 +1,11 @@
 'use server';
 
-import { refresh } from 'next/cache';
+import { updateTag } from 'next/cache';
 
 import { type ActionResult } from '@/lib/action-result';
 import { getCurrentUser, SIGNED_OUT_ERROR } from '@/lib/auth/dal';
 import { updateMyName } from '@/lib/data/profiles';
+import { profileTag } from '@/lib/data/tags';
 import { createClient } from '@/lib/supabase/server';
 import {
 	type ChangePasswordValues,
@@ -15,10 +16,11 @@ import {
 
 const INVALID_INPUT = 'Check the form and try again.';
 
-export async function updateName(
+export async function updateNameAction(
 	input: UpdateNameValues
 ): Promise<ActionResult> {
-	if (!(await getCurrentUser())) {
+	const user = await getCurrentUser();
+	if (!user) {
 		return { error: SIGNED_OUT_ERROR };
 	}
 
@@ -28,7 +30,7 @@ export async function updateName(
 	}
 
 	try {
-		if (!(await updateMyName(parsed.data.name))) {
+		if (!(await updateMyName(user.id, parsed.data.name))) {
 			return { error: 'Your profile was not found.' };
 		}
 	} catch (error) {
@@ -36,11 +38,11 @@ export async function updateName(
 		return { error: 'Could not save your name. Please try again.' };
 	}
 
-	refresh();
+	updateTag(profileTag(user.id));
 	return {};
 }
 
-export async function changePassword(
+export async function changePasswordAction(
 	input: ChangePasswordValues
 ): Promise<ActionResult> {
 	const supabase = await createClient();
