@@ -60,9 +60,9 @@ export function redirectPreservingSession(url: URL, from: NextResponse) {
 	from.cookies.getAll().forEach(cookie => redirect.cookies.set(cookie));
 	// The cache headers @supabase/ssr passed to setAll (see Supabase docs,
 	// "Hook up proxy").
-	for (const header of ['cache-control', 'expires', 'pragma']) {
+	['cache-control', 'expires', 'pragma'].forEach(header => {
 		const value = from.headers.get(header);
 		if (value) redirect.headers.set(header, value);
-	}
+	});
 	return redirect;
 }

@@ -142,21 +142,20 @@ function assertFillsSlots(
 	const expected = new Set(
 		dates.flatMap(date => mealTypes.map(type => `${date}/${type}`))
 	);
-	const seen = new Set<string>();
-	for (const meal of plan.meals) {
-		const key = `${meal.date}/${meal.mealType}`;
-		if (!expected.has(key) || seen.has(key)) {
-			throw new AiError(
-				'INVALID_OUTPUT',
-				`The AI returned a meal for an unexpected or duplicate slot: ${key}.`
-			);
-		}
-		seen.add(key);
-	}
-	if (seen.size !== expected.size) {
+	const keys = plan.meals.map(meal => `${meal.date}/${meal.mealType}`);
+	const invalid = keys.find(
+		(key, index) => !expected.has(key) || keys.indexOf(key) !== index
+	);
+	if (invalid) {
 		throw new AiError(
 			'INVALID_OUTPUT',
-			`The AI filled ${seen.size} of ${expected.size} slots.`
+			`The AI returned a meal for an unexpected or duplicate slot: ${invalid}.`
+		);
+	}
+	if (keys.length !== expected.size) {
+		throw new AiError(
+			'INVALID_OUTPUT',
+			`The AI filled ${keys.length} of ${expected.size} slots.`
 		);
 	}
 	return plan;
