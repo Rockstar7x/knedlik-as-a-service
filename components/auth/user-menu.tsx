@@ -1,8 +1,10 @@
 'use client';
 
+import { useMutation } from '@tanstack/react-query';
 import { KeyRoundIcon, LogOutIcon, UserIcon } from 'lucide-react';
 import Link from 'next/link';
-import { startTransition } from 'react';
+import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
 
 import { signOut } from '@/app/auth/actions';
 import { buttonVariants } from '@/components/ui/button';
@@ -16,22 +18,27 @@ import {
 	DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu';
 import { Skeleton } from '@/components/ui/skeleton';
+import { unwrap } from '@/lib/action-result';
 
 import { useUser } from './user-provider';
 
-/** First letter of the name (or of the email), e.g. "K" for Katka. */
 function initial(text: string) {
-	// Array.from splits by code points, so a letter outside the BMP stays whole.
 	return (Array.from(text.trim())[0] ?? '?').toLocaleUpperCase();
 }
 
+const useLogoutMutation = () =>
+	useMutation({
+		mutationFn: async () => unwrap(await signOut())
+	});
+
 export function UserMenu() {
 	const user = useUser();
+	const router = useRouter();
+	const logout = useLogoutMutation();
 
 	if (!user) {
 		return (
 			<div className="flex gap-2">
-				{/* The header is bg-primary, so the buttons use its foreground colour. */}
 				<Link
 					href="/auth/login"
 					className={buttonVariants({
@@ -86,8 +93,13 @@ export function UserMenu() {
 				<DropdownMenuSeparator />
 				<DropdownMenuItem
 					variant="destructive"
-					// signOut() redirects to the home page.
-					onClick={() => startTransition(() => signOut())}
+					disabled={logout.isPending}
+					onClick={() =>
+						logout.mutate(undefined, {
+							onSuccess: () => router.push('/'),
+							onError: error => toast.error(error.message)
+						})
+					}
 				>
 					<LogOutIcon />
 					Log out
@@ -97,7 +109,6 @@ export function UserMenu() {
 	);
 }
 
-/** Shown while UserMenu waits for the user: the round avatar. */
 export function UserMenuSkeleton() {
 	return <Skeleton className="size-9 rounded-full bg-primary-foreground/30" />;
 }

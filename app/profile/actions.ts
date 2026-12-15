@@ -1,80 +1,72 @@
 'use server';
 
 import { refresh } from 'next/cache';
-import { redirect, unstable_rethrow } from 'next/navigation';
-import { z } from 'zod';
 
-import { requireUser } from '@/lib/auth/dal';
+import { type ActionResult } from '@/lib/action-result';
+import { getCurrentUser, SIGNED_OUT_ERROR } from '@/lib/auth/dal';
 import { updateMyName } from '@/lib/data/profiles';
 import { createClient } from '@/lib/supabase/server';
-import { changePasswordSchema, updateNameSchema } from '@/lib/validation/auth';
+import {
+	type ChangePasswordValues,
+	changePasswordSchema,
+	type UpdateNameValues,
+	updateNameSchema
+} from '@/lib/validation/auth';
 
-export type ProfileFormState = {
-	formError?: string;
-	fieldErrors?: Partial<Record<string, string[]>>;
-	name?: string;
-	saved?: boolean;
-};
+const INVALID_INPUT = 'Check the form and try again.';
 
 export async function updateName(
-	_prev: ProfileFormState,
-	formData: FormData
-): Promise<ProfileFormState> {
-	const rawName = formData.get('name');
-	const name = typeof rawName === 'string' ? rawName : '';
+	input: UpdateNameValues
+): Promise<ActionResult> {
+	if (!(await getCurrentUser())) {
+		return { error: SIGNED_OUT_ERROR };
+	}
 
-	const parsed = updateNameSchema.safeParse({ name });
+	const parsed = updateNameSchema.safeParse(input);
 	if (!parsed.success) {
-		return { fieldErrors: z.flattenError(parsed.error).fieldErrors, name };
+		return { error: INVALID_INPUT };
 	}
 
 	try {
 		if (!(await updateMyName(parsed.data.name))) {
-			return { formError: 'Your profile was not found.', name };
+			return { error: 'Your profile was not found.' };
 		}
 	} catch (error) {
-		unstable_rethrow(error);
-		console.error(error);
-		return { formError: 'Could not save your name. Please try again.', name };
+		console.error('Error saving name:', error);
+		return { error: 'Could not save your name. Please try again.' };
 	}
 
-	// The header shows the name too.
 	refresh();
-	return { saved: true };
+	return {};
 }
 
 export async function changePassword(
-	_prev: ProfileFormState,
-	formData: FormData
-): Promise<ProfileFormState> {
-	await requireUser('/profile/password');
-
-	const parsed = changePasswordSchema.safeParse(Object.fromEntries(formData));
-	if (!parsed.success) {
-		return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
-	}
-	const { currentPassword, password } = parsed.data;
-
+	input: ChangePasswordValues
+): Promise<ActionResult> {
 	const supabase = await createClient();
 	const { data: userData, error: userError } = await supabase.auth.getUser();
 	if (userError || !userData.user.email) {
-		redirect('/auth/login?next=/profile/password');
+		return { error: SIGNED_OUT_ERROR };
 	}
+
+	const parsed = changePasswordSchema.safeParse(input);
+	if (!parsed.success) {
+		return { error: INVALID_INPUT };
+	}
+	const { currentPassword, password } = parsed.data;
 
 	const { error: signInError } = await supabase.auth.signInWithPassword({
 		email: userData.user.email,
 		password: currentPassword
 	});
 	if (signInError) {
-		return {
-			fieldErrors: { currentPassword: ['The current password is wrong.'] }
-		};
+		return { error: 'The current password is wrong.' };
 	}
 
 	const { error } = await supabase.auth.updateUser({ password });
 	if (error) {
-		return { formError: error.message };
+		return { error: error.message };
 	}
 
-	return { saved: true };
+	return {};
 }

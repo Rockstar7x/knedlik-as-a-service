@@ -1,15 +1,18 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useMutation } from '@tanstack/react-query';
 import { Loader2Icon } from 'lucide-react';
-import { useForm } from 'react-hook-form';
+import { useRouter } from 'next/navigation';
+import { FormProvider, useForm } from 'react-hook-form';
+import { toast } from 'sonner';
 
 import { ChoiceGroup } from '@/components/choice-group';
 import { FormField } from '@/components/form-field';
 import { FormSection } from '@/components/form-section';
+import { FormTextarea } from '@/components/form-textarea';
 import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
+import { unwrap } from '@/lib/action-result';
 import {
 	APPLIANCE_LABELS,
 	CATEGORY_LABELS,
@@ -30,6 +33,12 @@ type NewPlanDefaults = Pick<
 	'mealTypes' | 'categories' | 'appliances' | 'servings'
 >;
 
+const useGeneratePlanMutation = () =>
+	useMutation({
+		mutationFn: async (values: NewPlanInput) =>
+			unwrap(await generatePlan({ ...values, note: values.note ?? '' }))
+	});
+
 export function NewPlanForm({
 	week,
 	defaults
@@ -37,109 +46,93 @@ export function NewPlanForm({
 	week: string;
 	defaults: NewPlanDefaults;
 }) {
+	const router = useRouter();
 	const form = useForm<NewPlanValues, unknown, NewPlanInput>({
 		resolver: zodResolver(newPlanSchema),
 		defaultValues: { ...defaults, week, note: '' }
 	});
-	const { errors, isSubmitting } = form.formState;
+	const mutation = useGeneratePlanMutation();
+	const pending = mutation.isPending || mutation.isSuccess;
 
-	const onSubmit = async (values: NewPlanInput) => {
-		const result = await generatePlan({ ...values, note: values.note ?? '' });
-		if (result.formError) {
-			form.setError('root', { message: result.formError });
-		}
-	};
+	const onSubmit = (values: NewPlanInput) =>
+		mutation.mutate(values, {
+			// ?created=1 shows a toast on the plan page.
+			onSuccess: ({ planId }) => router.push(`/plans/${planId}?created=1`),
+			onError: error => toast.error(error.message)
+		});
 
 	return (
-		<form
-			noValidate
-			className="grid gap-6"
-			onSubmit={form.handleSubmit(onSubmit)}
-		>
-			<FormSection
-				title="Plan settings"
-				description="Prefilled from your profile. Changes apply only to this plan."
+		<FormProvider {...form}>
+			<form
+				noValidate
+				className="grid gap-6"
+				onSubmit={form.handleSubmit(onSubmit)}
 			>
-				<ChoiceGroup
-					legend="Meals of the day"
-					hint="At least one."
-					options={MEAL_TYPE_LABELS}
-					errors={
-						errors.mealTypes?.message ? [errors.mealTypes.message] : undefined
-					}
-					{...form.register('mealTypes')}
-				/>
+				<FormSection
+					title="Plan settings"
+					description="Prefilled from your profile. Changes apply only to this plan."
+				>
+					<ChoiceGroup
+						name="mealTypes"
+						legend="Meals of the day"
+						hint="At least one."
+						options={MEAL_TYPE_LABELS}
+					/>
 
-				<ChoiceGroup
-					legend="Preferred categories"
-					hint={`Optional, at most ${MAX_CATEGORIES}.`}
-					options={CATEGORY_LABELS}
-					errors={
-						errors.categories?.message ? [errors.categories.message] : undefined
-					}
-					{...form.register('categories')}
-				/>
+					<ChoiceGroup
+						name="categories"
+						legend="Preferred categories"
+						hint={`Optional, at most ${MAX_CATEGORIES}.`}
+						options={CATEGORY_LABELS}
+					/>
 
-				<ChoiceGroup
-					legend="Available appliances"
-					hint="At least one."
-					options={APPLIANCE_LABELS}
-					errors={
-						errors.appliances?.message ? [errors.appliances.message] : undefined
-					}
-					{...form.register('appliances')}
-				/>
+					<ChoiceGroup
+						name="appliances"
+						legend="Available appliances"
+						hint="At least one."
+						options={APPLIANCE_LABELS}
+					/>
 
-				<FormField
-					label="Number of servings"
-					type="number"
-					inputMode="numeric"
-					min={1}
-					max={MAX_SERVINGS}
-					className="w-24"
-					errors={
-						errors.servings?.message ? [errors.servings.message] : undefined
-					}
-					{...form.register('servings')}
-				/>
-			</FormSection>
+					<FormField
+						name="servings"
+						label="Number of servings"
+						type="number"
+						inputMode="numeric"
+						min={1}
+						max={MAX_SERVINGS}
+						className="w-24"
+					/>
+				</FormSection>
 
-			<FormSection
-				title="This week"
-				description="Optional. Anything the plan should take into account just this once."
-			>
-				<div className="grid gap-2">
-					<Label htmlFor="note">Note for this week</Label>
-					<Textarea
-						id="note"
+				<FormSection
+					title="This week"
+					description="Optional. Anything the plan should take into account just this once."
+				>
+					<FormTextarea
+						name="note"
+						label="Note for this week"
 						placeholder="e.g. use up the zucchini, no fish this week"
 						maxLength={MAX_NOTE_LENGTH}
-						{...form.register('note')}
 					/>
-				</div>
-			</FormSection>
+				</FormSection>
 
-			<div className="flex flex-wrap items-center gap-4">
-				<Button
-					type="submit"
-					size="lg"
-					className="justify-self-start"
-					disabled={isSubmitting}
-				>
-					{isSubmitting && <Loader2Icon className="animate-spin" />}
-					{isSubmitting ? 'Generating…' : 'Generate plan'}
-				</Button>
-				{isSubmitting && (
-					<output className="block text-sm text-muted-foreground">
-						This can take up to a minute. Please keep this page open.
-					</output>
-				)}
-				{errors.root?.message && !isSubmitting && (
-					<p role="alert" className="text-sm text-destructive">
-						{errors.root.message}
-					</p>
-				)}
-			</div>
-		</form>
+				<div className="flex flex-wrap items-center gap-4">
+					<Button
+						type="submit"
+						size="lg"
+						className="justify-self-start"
+						disabled={pending}
+					>
+						{pending && <Loader2Icon className="animate-spin" />}
+						{pending ? 'Generating…' : 'Generate plan'}
+					</Button>
+					{pending && (
+						<output className="block text-sm text-muted-foreground">
+							This can take up to a minute. Please keep this page open.
+						</output>
+					)}
+				</div>
+			</form>
+		</FormProvider>
 	);
 }

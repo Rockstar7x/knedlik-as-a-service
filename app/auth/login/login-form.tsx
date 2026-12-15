@@ -1,9 +1,11 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useMutation } from '@tanstack/react-query';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
-import { useForm } from 'react-hook-form';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { FormProvider, useForm } from 'react-hook-form';
+import { toast } from 'sonner';
 
 import { signIn } from '@/app/auth/actions';
 import { FormField } from '@/components/form-field';
@@ -15,26 +17,38 @@ import {
 	CardHeader,
 	CardTitle
 } from '@/components/ui/card';
-import { loginSchema, type LoginValues } from '@/lib/validation/auth';
+import { unwrap } from '@/lib/action-result';
+import {
+	type LoginInput,
+	loginSchema,
+	type LoginValues
+} from '@/lib/validation/auth';
+
+const useLoginMutation = () =>
+	useMutation({
+		mutationFn: async (input: LoginInput) => unwrap(await signIn(input))
+	});
 
 export function LoginForm() {
-	// Where proxy.ts / requireUser() wanted to send the user. The server
-	// validates it, so a tampered value only falls back to "/".
+	const router = useRouter();
+
 	const next = useSearchParams().get('next') ?? '/';
 
 	const form = useForm<LoginValues>({
 		resolver: zodResolver(loginSchema),
 		defaultValues: { email: '', password: '' }
 	});
-	const { errors, isSubmitting } = form.formState;
-	const fieldErrors = (message?: string) => (message ? [message] : undefined);
+	const mutation = useLoginMutation();
+	const pending = mutation.isPending || mutation.isSuccess;
 
-	const onSubmit = async (values: LoginValues) => {
-		const result = await signIn({ ...values, next });
-		if (result.formError) {
-			form.setError('root', { message: result.formError });
-		}
-	};
+	const onSubmit = (values: LoginValues) =>
+		mutation.mutate(
+			{ ...values, next },
+			{
+				onSuccess: ({ redirectTo }) => router.push(redirectTo),
+				onError: error => toast.error(error.message)
+			}
+		);
 
 	return (
 		<Card className="w-full max-w-sm">
@@ -43,40 +57,38 @@ export function LoginForm() {
 				<CardDescription>Enter your email and password.</CardDescription>
 			</CardHeader>
 			<CardContent>
-				<form
-					onSubmit={form.handleSubmit(onSubmit)}
-					noValidate
-					className="flex flex-col gap-4"
-				>
-					<FormField
-						label="Email"
-						type="email"
-						autoComplete="email"
-						errors={fieldErrors(errors.email?.message)}
-						{...form.register('email')}
-					/>
-					<FormField
-						label="Password"
-						type="password"
-						autoComplete="current-password"
-						errors={fieldErrors(errors.password?.message)}
-						{...form.register('password')}
-					/>
-					{errors.root?.message && (
-						<p role="alert" className="text-sm text-destructive">
-							{errors.root.message}
+				<FormProvider {...form}>
+					<form
+						onSubmit={form.handleSubmit(onSubmit)}
+						noValidate
+						className="flex flex-col gap-4"
+					>
+						<FormField
+							name="email"
+							label="Email"
+							type="email"
+							autoComplete="email"
+						/>
+						<FormField
+							name="password"
+							label="Password"
+							type="password"
+							autoComplete="current-password"
+						/>
+						<Button type="submit" disabled={pending}>
+							{pending ? 'Logging in…' : 'Log in'}
+						</Button>
+						<p className="text-center text-sm">
+							Don't have an account?{' '}
+							<Link
+								href="/auth/sign-up"
+								className="underline underline-offset-4"
+							>
+								Sign up
+							</Link>
 						</p>
-					)}
-					<Button type="submit" disabled={isSubmitting}>
-						{isSubmitting ? 'Logging in…' : 'Log in'}
-					</Button>
-					<p className="text-center text-sm">
-						Don&apos;t have an account?{' '}
-						<Link href="/auth/sign-up" className="underline underline-offset-4">
-							Sign up
-						</Link>
-					</p>
-				</form>
+					</form>
+				</FormProvider>
 			</CardContent>
 		</Card>
 	);

@@ -1,7 +1,8 @@
 'use server';
 
-import { redirect } from 'next/navigation';
+import { refresh } from 'next/cache';
 
+import { type ActionResult } from '@/lib/action-result';
 import { publicEnv } from '@/lib/env';
 import { createClient } from '@/lib/supabase/server';
 import {
@@ -11,14 +12,14 @@ import {
 	signUpSchema
 } from '@/lib/validation/auth';
 
-export type AuthResult = { formError?: string };
-
 const INVALID_INPUT = 'Check the form and try again.';
 
-export async function signUp(input: SignUpValues): Promise<AuthResult> {
+type RedirectResult = ActionResult<{ redirectTo: string }>;
+
+export async function signUp(input: SignUpValues): Promise<RedirectResult> {
 	const parsed = signUpSchema.safeParse(input);
 	if (!parsed.success) {
-		return { formError: INVALID_INPUT };
+		return { error: INVALID_INPUT };
 	}
 	const { name, email, password } = parsed.data;
 
@@ -27,30 +28,27 @@ export async function signUp(input: SignUpValues): Promise<AuthResult> {
 		email,
 		password,
 		options: {
-			// Read by the handle_new_user() trigger to fill profiles.name.
 			data: { name },
-			// Configured URL rather than the request's Origin header, so the link
-			// always points at our own site. Must be allowed in Supabase Auth's
-			// redirect URL list.
+			// Must be allowed in Supabase Auth's redirect URL list.
 			emailRedirectTo: `${publicEnv().NEXT_PUBLIC_SITE_URL}/auth/confirm?next=/onboarding`
 		}
 	});
 
 	if (error) {
-		return { formError: error.message };
+		return { error: error.message };
 	}
 
-	// If "Confirm email" is disabled in Supabase, the user is signed in already.
 	if (data.session) {
-		redirect('/onboarding');
+		refresh();
+		return { redirectTo: '/onboarding' };
 	}
-	redirect('/auth/sign-up-success');
+	return { redirectTo: '/auth/sign-up-success' };
 }
 
-export async function signIn(input: LoginInput): Promise<AuthResult> {
+export async function signIn(input: LoginInput): Promise<RedirectResult> {
 	const parsed = loginInputSchema.safeParse(input);
 	if (!parsed.success) {
-		return { formError: INVALID_INPUT };
+		return { error: INVALID_INPUT };
 	}
 	const { email, password, next } = parsed.data;
 
@@ -58,14 +56,20 @@ export async function signIn(input: LoginInput): Promise<AuthResult> {
 	const { error } = await supabase.auth.signInWithPassword({ email, password });
 
 	if (error) {
-		return { formError: error.message };
+		return { error: error.message };
 	}
-	// `next` is validated by safeRedirectPath, so this cannot leave the site.
-	redirect(next);
+
+	refresh();
+	return { redirectTo: next };
 }
 
-export async function signOut() {
+export async function signOut(): Promise<ActionResult> {
 	const supabase = await createClient();
-	await supabase.auth.signOut();
-	redirect('/');
+	const { error } = await supabase.auth.signOut();
+	if (error) {
+		return { error: 'Could not log out. Please try again.' };
+	}
+
+	refresh();
+	return {};
 }

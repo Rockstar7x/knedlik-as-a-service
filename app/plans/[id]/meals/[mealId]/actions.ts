@@ -1,8 +1,8 @@
 'use server';
 
 import { updateTag } from 'next/cache';
-import { redirect, unstable_rethrow } from 'next/navigation';
 
+import { type ActionResult } from '@/lib/action-result';
 import {
 	AiError,
 	aiErrorMessage,
@@ -10,7 +10,7 @@ import {
 	type GeneratedMeal,
 	suggestMeal
 } from '@/lib/ai';
-import { requireUser } from '@/lib/auth/dal';
+import { getCurrentUser, SIGNED_OUT_ERROR } from '@/lib/auth/dal';
 import {
 	getMealReplacementContext,
 	type MealReplacementContext,
@@ -24,8 +24,6 @@ import {
 	suggestMealInputSchema
 } from '@/lib/validation/meal-replacement';
 import { isPlannableWeek } from '@/lib/week';
-
-export type ReplaceMealResult = { formError?: string };
 
 async function replaceMealWith(
 	planId: string,
@@ -45,7 +43,6 @@ async function replaceMealWith(
 		const meal = await generate(context);
 		await replaceMeal(planId, mealId, meal);
 	} catch (error) {
-		unstable_rethrow(error);
 		if (error instanceof AiError) {
 			return aiErrorMessage(error.code);
 		}
@@ -58,40 +55,46 @@ async function replaceMealWith(
 
 export async function completeMeal(
 	input: CompleteMealInput
-): Promise<ReplaceMealResult> {
+): Promise<ActionResult> {
+	if (!(await getCurrentUser())) {
+		return { error: SIGNED_OUT_ERROR };
+	}
+
 	const parsed = completeMealInputSchema.safeParse(input);
 	if (!parsed.success) {
-		return { formError: 'This meal could not be found.' };
+		return { error: 'This meal could not be found.' };
 	}
 	const { planId, mealId, mealName } = parsed.data;
-	await requireUser(`/plans/${planId}/meals/${mealId}`);
 
-	const formError = await replaceMealWith(planId, mealId, context =>
+	const error = await replaceMealWith(planId, mealId, context =>
 		completeMealByName({
 			preferences: context.preferences,
 			slot: context.slot,
 			mealName
 		})
 	);
-	if (formError) {
-		return { formError };
+	if (error) {
+		return { error };
 	}
 
 	updateTag(mealPlanTag(planId));
-	redirect(`/plans/${planId}/meals/${mealId}`);
+	return {};
 }
 
 export async function suggestReplacement(
 	input: SuggestMealInput
-): Promise<ReplaceMealResult> {
+): Promise<ActionResult> {
+	if (!(await getCurrentUser())) {
+		return { error: SIGNED_OUT_ERROR };
+	}
+
 	const parsed = suggestMealInputSchema.safeParse(input);
 	if (!parsed.success) {
-		return { formError: 'This meal could not be found.' };
+		return { error: 'This meal could not be found.' };
 	}
 	const { planId, mealId, note } = parsed.data;
-	await requireUser(`/plans/${planId}/meals/${mealId}`);
 
-	const formError = await replaceMealWith(planId, mealId, context =>
+	const error = await replaceMealWith(planId, mealId, context =>
 		suggestMeal({
 			preferences: context.preferences,
 			slot: context.slot,
@@ -100,10 +103,10 @@ export async function suggestReplacement(
 			note
 		})
 	);
-	if (formError) {
-		return { formError };
+	if (error) {
+		return { error };
 	}
 
 	updateTag(mealPlanTag(planId));
-	redirect(`/plans/${planId}/meals/${mealId}`);
+	return {};
 }

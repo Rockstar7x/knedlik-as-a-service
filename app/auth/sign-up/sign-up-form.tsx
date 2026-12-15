@@ -1,8 +1,11 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useMutation } from '@tanstack/react-query';
 import Link from 'next/link';
-import { useForm } from 'react-hook-form';
+import { useRouter } from 'next/navigation';
+import { FormProvider, useForm } from 'react-hook-form';
+import { toast } from 'sonner';
 
 import { signUp } from '@/app/auth/actions';
 import { FormField } from '@/components/form-field';
@@ -14,22 +17,28 @@ import {
 	CardHeader,
 	CardTitle
 } from '@/components/ui/card';
+import { unwrap } from '@/lib/action-result';
 import { signUpSchema, type SignUpValues } from '@/lib/validation/auth';
 
+const useSignUpMutation = () =>
+	useMutation({
+		mutationFn: async (values: SignUpValues) => unwrap(await signUp(values))
+	});
+
 export function SignUpForm() {
+	const router = useRouter();
 	const form = useForm<SignUpValues>({
 		resolver: zodResolver(signUpSchema),
 		defaultValues: { name: '', email: '', password: '', repeatPassword: '' }
 	});
-	const { errors, isSubmitting } = form.formState;
-	const fieldErrors = (message?: string) => (message ? [message] : undefined);
+	const mutation = useSignUpMutation();
+	const pending = mutation.isPending || mutation.isSuccess;
 
-	const onSubmit = async (values: SignUpValues) => {
-		const result = await signUp(values);
-		if (result.formError) {
-			form.setError('root', { message: result.formError });
-		}
-	};
+	const onSubmit = (values: SignUpValues) =>
+		mutation.mutate(values, {
+			onSuccess: ({ redirectTo }) => router.push(redirectTo),
+			onError: error => toast.error(error.message)
+		});
 
 	return (
 		<Card className="w-full max-w-sm">
@@ -38,53 +47,42 @@ export function SignUpForm() {
 				<CardDescription>Create a new account.</CardDescription>
 			</CardHeader>
 			<CardContent>
-				<form
-					onSubmit={form.handleSubmit(onSubmit)}
-					noValidate
-					className="flex flex-col gap-4"
-				>
-					<FormField
-						label="Name"
-						autoComplete="name"
-						errors={fieldErrors(errors.name?.message)}
-						{...form.register('name')}
-					/>
-					<FormField
-						label="Email"
-						type="email"
-						autoComplete="email"
-						errors={fieldErrors(errors.email?.message)}
-						{...form.register('email')}
-					/>
-					<FormField
-						label="Password"
-						type="password"
-						autoComplete="new-password"
-						errors={fieldErrors(errors.password?.message)}
-						{...form.register('password')}
-					/>
-					<FormField
-						label="Repeat password"
-						type="password"
-						autoComplete="new-password"
-						errors={fieldErrors(errors.repeatPassword?.message)}
-						{...form.register('repeatPassword')}
-					/>
-					{errors.root?.message && (
-						<p role="alert" className="text-sm text-destructive">
-							{errors.root.message}
+				<FormProvider {...form}>
+					<form
+						onSubmit={form.handleSubmit(onSubmit)}
+						noValidate
+						className="flex flex-col gap-4"
+					>
+						<FormField name="name" label="Name" autoComplete="name" />
+						<FormField
+							name="email"
+							label="Email"
+							type="email"
+							autoComplete="email"
+						/>
+						<FormField
+							name="password"
+							label="Password"
+							type="password"
+							autoComplete="new-password"
+						/>
+						<FormField
+							name="repeatPassword"
+							label="Repeat password"
+							type="password"
+							autoComplete="new-password"
+						/>
+						<Button type="submit" disabled={pending}>
+							{pending ? 'Creating account…' : 'Sign up'}
+						</Button>
+						<p className="text-center text-sm">
+							Already have an account?{' '}
+							<Link href="/auth/login" className="underline underline-offset-4">
+								Log in
+							</Link>
 						</p>
-					)}
-					<Button type="submit" disabled={isSubmitting}>
-						{isSubmitting ? 'Creating account…' : 'Sign up'}
-					</Button>
-					<p className="text-center text-sm">
-						Already have an account?{' '}
-						<Link href="/auth/login" className="underline underline-offset-4">
-							Log in
-						</Link>
-					</p>
-				</form>
+					</form>
+				</FormProvider>
 			</CardContent>
 		</Card>
 	);

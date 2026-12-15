@@ -37,10 +37,8 @@ export const signUpSchema = z
 		path: ['repeatPassword']
 	});
 
-/** Profile: the user's name. */
 export const updateNameSchema = z.object({ name: nameSchema });
 
-/** Profile: changing the password of a signed-in user. */
 export const changePasswordSchema = z
 	.object({
 		currentPassword: z
@@ -70,8 +68,9 @@ export const loginInputSchema = loginSchema.extend({ next: safeRedirectPath });
 export type SignUpValues = z.infer<typeof signUpSchema>;
 export type LoginValues = z.infer<typeof loginSchema>;
 export type LoginInput = z.input<typeof loginInputSchema>;
+export type UpdateNameValues = z.infer<typeof updateNameSchema>;
+export type ChangePasswordValues = z.infer<typeof changePasswordSchema>;
 
-/** Query string of the link in the confirmation e-mail (/auth/confirm). */
 export const confirmParamsSchema = z.object({
 	token_hash: z.string().min(1).optional(),
 	type: z
