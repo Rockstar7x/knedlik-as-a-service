@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 
-import { signOut } from '@/app/auth/actions';
+import { signOutAction } from '@/app/auth/actions';
 import { buttonVariants } from '@/components/ui/button';
 import {
 	DropdownMenu,
@@ -28,7 +28,7 @@ function initial(text: string) {
 
 const useLogoutMutation = () =>
 	useMutation({
-		mutationFn: async () => unwrap(await signOut())
+		mutationFn: async () => unwrap(await signOutAction())
 	});
 
 export function UserMenu() {
@@ -67,7 +67,10 @@ export function UserMenu() {
 
 	return (
 		<DropdownMenu>
-			<DropdownMenuTrigger className="flex size-9 items-center justify-center rounded-full border-2 border-primary bg-primary-foreground text-sm font-semibold text-primary transition-opacity outline-none hover:opacity-90 focus-visible:ring-3 focus-visible:ring-primary-foreground/50 data-popup-open:ring-3 data-popup-open:ring-primary-foreground/50">
+			<DropdownMenuTrigger
+				aria-label="Account menu"
+				className="flex size-9 items-center justify-center rounded-full border-2 border-primary bg-primary-foreground text-sm font-semibold text-primary outline-hidden transition-opacity hover:opacity-90 focus-visible:ring-3 focus-visible:ring-primary-foreground/50 data-popup-open:ring-3 data-popup-open:ring-primary-foreground/50"
+			>
 				<span aria-hidden>{initial(displayName)}</span>
 			</DropdownMenuTrigger>
 			<DropdownMenuContent align="end" className="w-56">

@@ -19,11 +19,11 @@ import {
 import { Button } from '@/components/ui/button';
 import { unwrap } from '@/lib/action-result';
 
-import { deletePlan } from './actions';
+import { deletePlanAction } from './actions';
 
 const useDeletePlanMutation = (planId: string) =>
 	useMutation({
-		mutationFn: async () => unwrap(await deletePlan(planId))
+		mutationFn: async () => unwrap(await deletePlanAction(planId))
 	});
 
 export function DeletePlanButton({ planId }: { planId: string }) {
