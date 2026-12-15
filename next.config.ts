@@ -8,14 +8,9 @@ const nextConfig: NextConfig = {
 	cacheComponents: true,
 	reactCompiler: true,
 	partialPrefetching: true,
-	turbopack: {
-		rules: {
-			'*.css': {
-				loaders: ['@tailwindcss/turbopack'],
-				as: '*.css'
-			}
-		}
-	}
+	rewrites: async () => [
+		{ source: '/auth/confirm', destination: '/api/auth/confirm' }
+	]
 };
 
 export default nextConfig;
